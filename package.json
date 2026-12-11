@@ -1,0 +1,20 @@
+{
+  "name": "kisan-setu",
+  "private": true,
+  "version": "0.2.0",
+  "description": "KisanSetu smart agricultural procurement management system",
+  "scripts": {
+    "dev:client": "npm run dev --prefix client",
+    "dev:server": "npm run dev --prefix server",
+    "check:db": "npm run check:db --prefix server",
+    "test:models": "npm run test:models --prefix server",
+    "replica:init": "npm run replica:init --prefix server",
+    "config:init": "npm run config:init --prefix server",
+    "seed:admin": "npm run seed:admin --prefix server",
+    "seed:development": "npm run seed:development --prefix server",
+    "test:auth": "npm run test:auth --prefix server",
+    "test:admin": "npm run test:admin --prefix server",
+    "build:client": "npm run build --prefix client",
+    "lint:client": "npm run lint --prefix client"
+  }
+}

@@ -1,0 +1,19 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Segoe UI", "Nirmala UI", "Noto Sans Devanagari", sans-serif;
+  --color-forest: #14532d;
+  --color-leaf: #047857;
+  --color-canvas: #f6f5f1;
+  --color-sun: #d4a017;
+  --color-ink: #1c1917;
+  --color-muted: #57534e;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+}

@@ -1,0 +1,31 @@
+{
+  "name": "kisansetu-server",
+  "private": true,
+  "version": "0.2.0",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "node --watch server.js",
+    "start": "node server.js",
+    "check:db": "node scripts/verify-database.js",
+    "replica:init": "node scripts/verify-database.js --initiate",
+    "config:init": "node scripts/init-system-config.js",
+    "seed:admin": "node scripts/seed-super-admin.js",
+    "seed:development": "node scripts/seed-development-data.js",
+    "test:models": "node --test tests/models.test.js",
+    "test:auth": "node --test tests/auth.test.js",
+    "test:admin": "node --test tests/admin.test.js"
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "cors": "^2.8.5",
+    "dotenv": "^17.2.3",
+    "express": "^5.1.0",
+    "helmet": "^8.1.0",
+    "jsonwebtoken": "^9.0.3",
+    "mongoose": "^9.0.1",
+    "morgan": "^1.10.1"
+  }
+}
