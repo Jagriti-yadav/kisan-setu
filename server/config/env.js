@@ -23,6 +23,17 @@ function readTimezone(value) {
   return timeZone;
 }
 
+function readPositiveInteger(value, fallback, name) {
+  if (value == null || value.trim() === '') {
+    return fallback;
+  }
+  const parsed = Number(value);
+  if (!Number.isInteger(parsed) || parsed < 1) {
+    throw new Error(`${name} must be a positive whole number`);
+  }
+  return parsed;
+}
+
 export const env = {
   nodeEnv: process.env.NODE_ENV || 'development',
   port: Number(process.env.PORT || 5000),
@@ -31,6 +42,11 @@ export const env = {
   mongoDbName: (process.env.MONGO_DB_NAME || 'kisansetu').trim(),
   replicaSetName: (process.env.REPLICA_SET_NAME || 'rs0').trim(),
   defaultTimezone: readTimezone(process.env.DEFAULT_TIMEZONE),
+  queueDefaultProcessingMinutes: readPositiveInteger(
+    process.env.QUEUE_DEFAULT_PROCESSING_MINUTES,
+    30,
+    'QUEUE_DEFAULT_PROCESSING_MINUTES',
+  ),
   jwtSecret: process.env.JWT_SECRET || '',
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '1d',
   superAdminName: process.env.SUPER_ADMIN_NAME || '',

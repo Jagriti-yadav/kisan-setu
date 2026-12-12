@@ -1,5 +1,98 @@
 # Changelog
 
+## 0.10.0 — 2026-12-12
+
+Phase 6B Smart Procurement Centre Recommendation Engine.
+
+### Added
+
+- Farmer-only `POST /api/v1/farmer/recommend-centres`, with active crop, quantity, saved/supplied coordinates, current approved rates, active centres, valid seasons, and future open-slot eligibility.
+- Explainable normalized ranking with configurable 30% distance, 30% slot-scoped queue workload, 25% remaining booking-place, and 15% verified crop-availability weights.
+- Haversine distance scoring, reasons based on actual centre/slot data, ranked farmer UI, saved and detected location support, and navigation to the existing booking form with centre/crop/quantity preselected.
+- Focused recommendation calculation and API tests, including role access, rate/slot eligibility, missing location/queue handling, and queue centre/date/slot scoping.
+
+### Notes
+
+- Existing queue logic, FarmerProfile, ProcurementCentre, CropRate, ProcurementSlot, Booking, and booking workflow are reused; no duplicate models or external AI service were added.
+- Slot capacity counts booking places, not quintals; quantity is not compared against capacity because the schema has no quantity limit. Recommendations do not create bookings.
+
+## 0.9.0 — 2026-12-12
+
+Phase 6A smart queue management.
+
+### Added
+
+- Centre/date/slot-scoped queue status for a farmer’s own booking, including position, farmers ahead, current processing token, and estimated waiting time.
+- Operator queue summaries for today’s active assigned centres and a Super Admin centre workload overview.
+- Historical processing-time averages from status history, with configurable `QUEUE_DEFAULT_PROCESSING_MINUTES` fallback.
+- Status-update safeguards that prevent skipping the next arrived farmer or starting a second processing booking in the same slot.
+- Queue API tests covering queue order, terminal-status exclusion, historical/default estimates, role access, and centre scoping.
+
+### Notes
+
+- Existing Booking, ProcurementSlot, BookingStatusHistory, and OperatorAssignment models are reused; no schema or database-configuration changes were made.
+- Queue information is refreshed on demand. No Socket.IO, paid service, or AI/ML was added.
+
+## 0.8.0 — 2026-12-12
+
+Phase 5 slot booking and token generation.
+
+### Added
+
+- Farmers can list available slots, book active centre/crop/season combinations, receive backend-generated unique tokens, and view their own booking history/details.
+- MongoDB transactions reserve slot capacity and create bookings, sequence tokens, and status history atomically; cancellation releases capacity.
+- Super Admin booking search/filter/status views and Operator views/status updates scoped to active centre assignments.
+- Manual development seeding for upcoming slots at existing active centres, plus booking API integration tests.
+
+### Notes
+
+- Existing Booking, ProcurementSlot, TokenSequence, BookingStatusHistory, and OperatorAssignment models are reused; no schema or database-configuration changes were made.
+- No separate slot/assignment management module, weighment, quality assessment, payment, Socket.IO, or notifications were added.
+
+## 0.7.0 — 2026-12-12
+
+Additional procurement seasons for rate entry.
+
+### Added
+
+- The manual development seed now idempotently adds Rabi 2026–27, Kharif 2026, Rabi 2025–26, and Kharif 2025 alongside the existing KisanSetu Demo 2026-27 season.
+- Admin API coverage verifies that active seasons are available to the existing crop-rate dropdown and inactive seasons are excluded.
+
+### Notes
+
+- No season CRUD module or API was added. Existing active-season dropdown and add/edit crop-rate flows are reused.
+
+## 0.6.0 — 2026-12-11
+
+Bulk procurement centre import.
+
+### Added
+
+- Super Admin can download a centre CSV template and preview/import CSV or XLSX files from Manage Centres.
+- Protected preview and import APIs validate rows against the existing ProcurementCentre schema, report row-level issues, and skip duplicate centre codes without changing existing records.
+- Upload limits of 2 MB and 500 non-empty records, plus integration tests for CSV/XLSX imports, validation, duplicate preservation, and authorization.
+
+### Notes
+
+- The template includes the existing model's required operating-hour and coordinate fields. Import inserts records only; it does not edit or delete centres.
+
+## 0.5.0 — 2026-12-11
+
+Farmer module (Phase 4).
+
+### Added
+
+- Farmer dashboard with profile completion, available centre/crop/rate summaries, and honest zero values for unimplemented visits and deliveries.
+- Farmer profile editing for name, phone, personal details, and address, with profile completion status and server-side validation.
+- User-triggered browser location detection and OpenStreetMap Nominatim reverse geocoding with editable results, failure fallback, and attribution.
+- Farmer-only read APIs for active centres, active crops, and current approved rates; responses omit internal fields.
+- Responsive farmer navigation, centre search/district filter, crop/rate views, integration/location tests, and setup documentation.
+
+### Notes
+
+- No location coordinates are stored. No sample production rates or bookings are created.
+- Booking, slot, token, queue, delivery, weighment, quality assessment, and payment workflows remain out of scope.
+
 ## 0.4.0 — 2026-12-11
 
 Basic Super Admin management (Phase 3).

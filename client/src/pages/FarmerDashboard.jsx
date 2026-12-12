@@ -1,114 +1,152 @@
 import { useEffect, useState } from 'react';
-import DashboardLayout from '../components/DashboardLayout';
+import { Building2, CalendarDays, CalendarPlus, ClipboardList, Compass, Leaf, MapPinned, Sprout, Truck } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import api from '../services/api';
+import { useAuth } from '../hooks/useAuth';
+import { dateKey } from '../utils/bookings';
 
-const stats = [
-  { label: 'Upcoming visits', value: '0', icon: 'CalendarDays' },
-  { label: 'Deliveries completed', value: '0', icon: 'Leaf' },
-  { label: 'Profile status', value: 'In progress', icon: 'ShieldCheck' },
-];
+const currency = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2 });
 
-function messageFrom(error) {
-  return error.response?.data?.message || 'Could not load your profile. Please try again.';
+function rateValue(value) {
+  return value?.$numberDecimal ?? value ?? '';
 }
 
 export default function FarmerDashboard() {
-  const [profile, setProfile] = useState(null);
-  const [form, setForm] = useState({ fatherOrSpouseName: '', village: '', district: '', state: '', pinCode: '' });
+  const { user } = useAuth();
+  const [dashboard, setDashboard] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
-  const [success, setSuccess] = useState('');
 
   useEffect(() => {
     let active = true;
-    api.get('/api/v1/farmer/profile')
-      .then(({ data }) => {
-        if (!active) return;
-        setProfile(data.profile);
-        setForm({
-          fatherOrSpouseName: data.profile.personal?.fatherOrSpouseName || '',
-          village: data.profile.address?.village || '',
-          district: data.profile.address?.district || '',
-          state: data.profile.address?.state || '',
-          pinCode: data.profile.address?.pinCode || '',
+    Promise.all([
+      api.get('/api/v1/farmer/profile'),
+      api.get('/api/v1/farmer/centres'),
+      api.get('/api/v1/farmer/crops'),
+      api.get('/api/v1/farmer/crop-rates'),
+      api.get('/api/v1/bookings/mine'),
+    ]).then(([profileResponse, centresResponse, cropsResponse, ratesResponse, bookingsResponse]) => {
+      if (active) {
+        setDashboard({
+          completion: profileResponse.data.completion,
+          centres: centresResponse.data.centres,
+          crops: cropsResponse.data.crops,
+          rates: ratesResponse.data.cropRates,
+          bookings: bookingsResponse.data.bookings,
+          today: new Date().toISOString().slice(0, 10),
         });
-      })
-      .catch((requestError) => {
-        if (active) setError(messageFrom(requestError));
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
+      }
+    }).catch((requestError) => {
+      if (active) setError(requestError.response?.data?.message || 'Could not load your dashboard. Please try again.');
+    }).finally(() => {
+      if (active) setLoading(false);
+    });
     return () => { active = false; };
   }, []);
 
-  function change(event) {
-    setForm((current) => ({ ...current, [event.target.name]: event.target.value }));
-  }
-
-  async function saveProfile(event) {
-    event.preventDefault();
-    setError('');
-    setSuccess('');
-    setSaving(true);
-    try {
-      const { data } = await api.patch('/api/v1/farmer/profile', {
-        personal: {
-          ...profile.personal,
-          fatherOrSpouseName: form.fatherOrSpouseName,
-        },
-        address: {
-          ...profile.address,
-          village: form.village,
-          district: form.district,
-          state: form.state,
-          pinCode: form.pinCode,
-        },
-      });
-      setProfile(data.profile);
-      setSuccess('Your profile has been saved.');
-    } catch (requestError) {
-      setError(messageFrom(requestError));
-    } finally {
-      setSaving(false);
-    }
-  }
+  const activeBookings = dashboard?.bookings.filter((booking) => (
+    !['cancelled', 'procured', 'rejected'].includes(booking.status)
+  )) || [];
+  const stats = dashboard ? [
+    { label: 'Profile completion', value: `${dashboard.completion.percent}%`, icon: Leaf },
+    { label: 'Upcoming visits', value: String(activeBookings.filter((booking) => dateKey(booking.procurementDate) >= dashboard.today).length), icon: CalendarDays },
+    { label: 'Completed deliveries', value: String(dashboard.bookings.filter((booking) => booking.status === 'procured').length), icon: Truck },
+    { label: 'Available centres', value: String(dashboard.centres.length), icon: Building2 },
+    { label: 'Available crops', value: String(dashboard.crops.length), icon: Sprout },
+    { label: 'Current crop rates', value: String(dashboard.rates.length), icon: MapPinned },
+  ] : [];
 
   return (
-    <DashboardLayout stats={stats}>
-      <section className="mt-8 rounded-2xl border border-stone-200 bg-white p-5 shadow-sm sm:p-7">
-        <div className="mb-5">
-          <h2 className="text-xl font-semibold text-forest">Farmer profile</h2>
-          <p className="mt-1 text-sm text-muted">Add a few details to complete your profile.</p>
-        </div>
-        {loading ? <p className="text-sm text-muted" role="status">Loading your profile…</p> : (
-          <form onSubmit={saveProfile} className="grid gap-4 sm:grid-cols-2">
-            {[
-              ['fatherOrSpouseName', 'Father or spouse name'],
-              ['village', 'Village'],
-              ['district', 'District'],
-              ['state', 'State'],
-              ['pinCode', 'PIN code'],
-            ].map(([name, label]) => (
-              <label key={name} className="text-sm font-medium text-ink">
-                {label}
-                <input name={name} value={form[name]} onChange={change}
-                  maxLength={name === 'pinCode' ? 6 : 120}
-                  className="mt-2 w-full rounded-xl border border-stone-300 px-4 py-3 outline-none focus:border-leaf focus:ring-4 focus:ring-emerald-100" />
-              </label>
+    <div>
+      <p className="text-sm font-semibold uppercase tracking-[0.16em] text-leaf">Farmer dashboard</p>
+      <h1 className="mt-2 text-3xl font-semibold tracking-tight text-forest">Welcome, {user.name}</h1>
+      <p className="mt-2 text-sm text-muted">Explore procurement centres, current rates and your upcoming bookings.</p>
+      <div className="mt-4 flex flex-wrap gap-2">
+        <Link to="/dashboard/farmer/book" className="inline-flex items-center gap-2 rounded-xl bg-forest px-4 py-2.5 text-sm font-semibold text-white hover:bg-leaf">
+          <CalendarPlus size={17} /> Book a Slot
+        </Link>
+        <Link to="/dashboard/farmer/recommend-centres" className="inline-flex items-center gap-2 rounded-xl border border-emerald-700 px-4 py-2.5 text-sm font-semibold text-forest hover:bg-emerald-50">
+          <Compass size={17} /> Smart Centre Recommendation
+        </Link>
+        <Link to="/dashboard/farmer/bookings" className="inline-flex items-center gap-2 rounded-xl border border-emerald-700 px-4 py-2.5 text-sm font-semibold text-forest hover:bg-emerald-50">
+          <ClipboardList size={17} /> My Bookings
+        </Link>
+      </div>
+      {error && <p className="mt-5 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800" role="alert">{error}</p>}
+      {loading ? <p className="mt-6 text-sm text-muted" role="status">Loading your dashboard…</p> : dashboard && (
+        <>
+          <section className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            {stats.map(({ label, value, icon: Icon }) => (
+              <article key={label} className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
+                <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-50 text-leaf"><Icon size={21} /></span>
+                <p className="mt-4 text-sm text-muted">{label}</p>
+                <p className="mt-1 text-2xl font-semibold capitalize text-forest">{value}</p>
+                {label === 'Profile completion' && (
+                  <div className="mt-3 h-2 overflow-hidden rounded-full bg-stone-100" role="progressbar"
+                    aria-label="Profile completion" aria-valuenow={dashboard.completion.percent} aria-valuemin="0" aria-valuemax="100">
+                    <div className="h-full rounded-full bg-leaf" style={{ width: `${dashboard.completion.percent}%` }} />
+                  </div>
+                )}
+              </article>
             ))}
-            {error ? <p className="sm:col-span-2 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800" role="alert">{error}</p> : null}
-            {success ? <p className="sm:col-span-2 rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800" role="status">{success}</p> : null}
-            <div className="sm:col-span-2">
-              <button disabled={saving}
-                className="rounded-xl bg-forest px-5 py-3 text-sm font-semibold text-white hover:bg-leaf disabled:opacity-70">
-                {saving ? 'Saving…' : 'Save profile'}
-              </button>
+          </section>
+          <p className="mt-4 text-xs text-muted">
+            Visit totals use active bookings; completed delivery totals use the existing Completed booking status.
+            Profile status: <span className="font-semibold capitalize">{dashboard.completion.status}</span>.
+          </p>
+          <div className="mt-8 grid gap-5 xl:grid-cols-2">
+            <section className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
+              <div className="flex items-center justify-between gap-3">
+                <h2 className="text-lg font-semibold text-forest">Available procurement centres</h2>
+                <Link to="/dashboard/farmer/centres" className="text-sm font-semibold text-leaf hover:underline">View all</Link>
+              </div>
+              {dashboard.centres.length ? (
+                <ul className="mt-4 divide-y divide-stone-100">
+                  {dashboard.centres.slice(0, 3).map((centre) => (
+                    <li key={centre._id} className="py-3">
+                      <p className="font-medium text-ink">{centre.name}</p>
+                      <p className="mt-1 text-sm text-muted">{centre.address?.village}, {centre.district}</p>
+                    </li>
+                  ))}
+                </ul>
+              ) : <p className="mt-4 text-sm text-muted">No active procurement centres are available.</p>}
+            </section>
+            <section className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
+              <div className="flex items-center justify-between gap-3">
+                <h2 className="text-lg font-semibold text-forest">Current procurement rates</h2>
+                <Link to="/dashboard/farmer/rates" className="text-sm font-semibold text-leaf hover:underline">View rates</Link>
+              </div>
+              {dashboard.rates.length ? (
+                <ul className="mt-4 divide-y divide-stone-100">
+                  {dashboard.rates.slice(0, 3).map((rate) => (
+                    <li key={rate._id} className="flex items-center justify-between gap-3 py-3">
+                      <span className="font-medium text-ink">{rate.crop?.name}</span>
+                      <span className="text-right text-sm font-semibold text-forest">
+                        {currency.format(Number(rateValue(rate.procurementRate)))} / quintal
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              ) : <p className="mt-4 text-sm text-muted">No current procurement rates are available.</p>}
+            </section>
+          </div>
+          <section className="mt-5 rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="text-lg font-semibold text-forest">Available crops</h2>
+              <Link to="/dashboard/farmer/rates" className="text-sm font-semibold text-leaf hover:underline">Crop details</Link>
             </div>
-          </form>
-        )}
-      </section>
-    </DashboardLayout>
+            {dashboard.crops.length ? (
+              <div className="mt-4 flex flex-wrap gap-2">
+                {dashboard.crops.slice(0, 8).map((crop) => (
+                  <span key={crop._id} className="rounded-full bg-emerald-50 px-3 py-1.5 text-sm font-medium text-forest">
+                    {crop.name}
+                  </span>
+                ))}
+              </div>
+            ) : <p className="mt-4 text-sm text-muted">No active crops are available.</p>}
+          </section>
+        </>
+      )}
+    </div>
   );
 }

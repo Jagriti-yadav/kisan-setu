@@ -142,6 +142,21 @@ describe('authentication API', { concurrency: 1, timeout: 60000 }, () => {
     assert.equal(incorrect.status, 401);
   });
 
+  it('allows the localhost loopback alias for the development client origin', async () => {
+    for (const origin of ['http://localhost:5173', 'http://127.0.0.1:5173']) {
+      const response = await fetch(`${baseUrl}/api/v1/auth/login`, {
+        method: 'OPTIONS',
+        headers: {
+          Origin: origin,
+          'Access-Control-Request-Method': 'POST',
+          'Access-Control-Request-Headers': 'content-type',
+        },
+      });
+      assert.equal(response.status, 204);
+      assert.equal(response.headers.get('access-control-allow-origin'), origin);
+    }
+  });
+
   it('validates JWTs and protects farmer profile access by role', async () => {
     const me = await request('/api/v1/auth/me', { token: farmerToken });
     assert.equal(me.status, 200);

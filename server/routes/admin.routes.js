@@ -1,4 +1,5 @@
-import { Router } from 'express';
+import express, { Router } from 'express';
+import { importCentres, previewCentreImport } from '../controllers/adminCentreImport.controller.js';
 import {
   createCentre,
   createCrop,
@@ -20,11 +21,24 @@ import { authorize } from '../middleware/authorize.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 
 const router = Router();
+const rawUploadParser = express.raw({ type: '*/*', limit: '2mb' });
+
+function parseUploadBody(req, res, next) {
+  rawUploadParser(req, res, (error) => {
+    if (!error) return next();
+    if (error.type === 'entity.too.large') {
+      return res.status(413).json({ status: 'error', message: 'File size must not exceed 2 MB' });
+    }
+    return next(error);
+  });
+}
 
 router.use(authenticate, authorize('super_admin'));
 router.get('/dashboard', asyncHandler(getDashboardSummary));
 router.get('/seasons', asyncHandler(listSeasons));
 
+router.post('/centres/import/preview', parseUploadBody, asyncHandler(previewCentreImport));
+router.post('/centres/import', parseUploadBody, asyncHandler(importCentres));
 router.get('/centres', asyncHandler(listCentres));
 router.post('/centres', asyncHandler(createCentre));
 router.patch('/centres/:id', asyncHandler(updateCentre));

@@ -8,16 +8,27 @@ import { notFound } from './middleware/notFound.js';
 import authRoutes from './routes/auth.routes.js';
 import adminRoutes from './routes/admin.routes.js';
 import farmerProfileRoutes from './routes/farmerProfile.routes.js';
+import farmerDataRoutes from './routes/farmerData.routes.js';
 import healthRoutes from './routes/health.routes.js';
+import bookingRoutes from './routes/booking.routes.js';
+import queueRoutes from './routes/queue.routes.js';
 
 export function createApp() {
   const app = express();
+  const clientOrigins = [env.clientOrigin];
+  if (env.nodeEnv !== 'production') {
+    const clientUrl = new URL(env.clientOrigin);
+    if (clientUrl.hostname === 'localhost' || clientUrl.hostname === '127.0.0.1') {
+      clientUrl.hostname = clientUrl.hostname === 'localhost' ? '127.0.0.1' : 'localhost';
+      clientOrigins.push(clientUrl.origin);
+    }
+  }
 
   app.disable('x-powered-by');
   app.use(helmet());
   app.use(
     cors({
-      origin: env.clientOrigin,
+      origin: clientOrigins,
       credentials: true,
     }),
   );
@@ -39,6 +50,9 @@ export function createApp() {
   app.use('/api/v1/auth', authRoutes);
   app.use('/api/v1/admin', adminRoutes);
   app.use('/api/v1/farmer/profile', farmerProfileRoutes);
+  app.use('/api/v1/farmer', farmerDataRoutes);
+  app.use('/api/v1/bookings', bookingRoutes);
+  app.use('/api/v1/queue', queueRoutes);
   app.use(notFound);
   app.use(errorHandler);
 

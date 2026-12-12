@@ -1,5 +1,19 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Download, FileUp, Upload } from 'lucide-react';
 import api from '../services/api';
+
+const maxImportBytes = 2 * 1024 * 1024;
+const templateHeaders = [
+  'Centre Name', 'Centre Code', 'Village', 'District', 'State', 'PIN Code', 'Address',
+  'Contact Number', 'Latitude', 'Longitude', 'Status', 'Operating Hours Start', 'Operating Hours End',
+];
+const outcomeLabels = {
+  ready: 'Ready to import',
+  duplicate: 'Duplicate skipped',
+  invalid: 'Invalid',
+  imported: 'Imported',
+  failed: 'Failed',
+};
 
 const emptyForm = {
   centreCode: '', name: '', village: '', district: '', state: '', pinCode: '',
@@ -33,7 +47,17 @@ function centreForm(centre) {
   };
 }
 
+function SummaryCard({ label, value }) {
+  return (
+    <div className="rounded-xl border border-stone-200 bg-stone-50 px-3 py-3">
+      <p className="text-xs text-muted">{label}</p>
+      <p className="mt-1 text-xl font-semibold text-forest">{value}</p>
+    </div>
+  );
+}
+
 export default function AdminCentresPage() {
+  const fileInputRef = useRef(null);
   const [centres, setCentres] = useState([]);
   const [form, setForm] = useState(emptyForm);
   const [editingId, setEditingId] = useState('');
@@ -42,6 +66,12 @@ export default function AdminCentresPage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  const [importOpen, setImportOpen] = useState(false);
+  const [importFile, setImportFile] = useState(null);
+  const [preview, setPreview] = useState(null);
+  const [importSummary, setImportSummary] = useState(null);
+  const [importLoading, setImportLoading] = useState(false);
+  const [importError, setImportError] = useState('');
 
   async function loadCentres() {
     const { data } = await api.get('/api/v1/admin/centres');
@@ -113,10 +143,119 @@ export default function AdminCentresPage() {
     }
   }
 
+  function downloadTemplate() {
+    const csv = `${templateHeaders.map((header) => `"${header}"`).join(',')}\r\n`;
+    const blob = new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8' });
+    const url = window.URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'kisansetu-procurement-centres-template.csv';
+    link.click();
+    window.URL.revokeObjectURL(url);
+  }
+
+  function openImport() {
+    setImportFile(null);
+    setPreview(null);
+    setImportSummary(null);
+    setImportError('');
+    setImportOpen(true);
+  }
+
+  function closeImport() {
+    if (importLoading) return;
+    setImportOpen(false);
+    setImportFile(null);
+    setPreview(null);
+    setImportSummary(null);
+    setImportError('');
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  }
+
+  function uploadHeaders(file) {
+    const contentType = file.name.toLowerCase().endsWith('.xlsx')
+      ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+      : 'text/csv';
+    return {
+      'Content-Type': file.type || contentType,
+      'X-File-Name': encodeURIComponent(file.name),
+    };
+  }
+
+  async function selectImportFile(event) {
+    const file = event.target.files?.[0];
+    setImportFile(file || null);
+    setPreview(null);
+    setImportSummary(null);
+    setImportError('');
+    if (!file) return;
+    if (!/\.(csv|xlsx)$/i.test(file.name)) {
+      setImportError('Choose a CSV or XLSX file.');
+      return;
+    }
+    if (file.size === 0) {
+      setImportError('The selected file is empty.');
+      return;
+    }
+    if (file.size > maxImportBytes) {
+      setImportError('File size must not exceed 2 MB.');
+      return;
+    }
+
+    setImportLoading(true);
+    try {
+      const { data } = await api.post('/api/v1/admin/centres/import/preview', file, {
+        headers: uploadHeaders(file),
+      });
+      setPreview(data);
+    } catch (requestError) {
+      setImportError(requestError.response?.data?.message || 'Could not preview this file.');
+    } finally {
+      setImportLoading(false);
+    }
+  }
+
+  async function importPreviewedFile() {
+    if (!importFile || !preview || importLoading || importSummary) return;
+    setImportError('');
+    setImportLoading(true);
+    try {
+      const { data } = await api.post('/api/v1/admin/centres/import', importFile, {
+        headers: uploadHeaders(importFile),
+      });
+      setImportSummary(data.summary);
+      setPreview((current) => ({ ...current, rows: data.rows }));
+      setSuccess(data.message);
+      try {
+        await loadCentres();
+      } catch {
+        setImportError('Import completed, but the centre list could not be refreshed.');
+      }
+    } catch (requestError) {
+      setImportError(requestError.response?.data?.message || 'Could not import this file.');
+    } finally {
+      setImportLoading(false);
+    }
+  }
+
   return (
     <div>
-      <h1 className="text-3xl font-semibold tracking-tight text-forest">Manage Centres</h1>
-      <p className="mt-2 text-sm text-muted">Maintain centre locations, contact details and activity.</p>
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h1 className="text-3xl font-semibold tracking-tight text-forest">Manage Centres</h1>
+          <p className="mt-2 text-sm text-muted">Maintain centre locations, contact details and activity.</p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" onClick={downloadTemplate}
+            className="inline-flex items-center gap-2 rounded-xl border border-emerald-700 px-4 py-2.5 text-sm font-semibold text-forest hover:bg-emerald-50">
+            <Download size={17} /> Download Sample Template
+          </button>
+          <button type="button" onClick={openImport}
+            className="inline-flex items-center gap-2 rounded-xl bg-forest px-4 py-2.5 text-sm font-semibold text-white hover:bg-leaf">
+            <FileUp size={17} /> Import Centres
+          </button>
+        </div>
+      </div>
       <section className="mt-6 rounded-2xl border border-stone-200 bg-white p-5 shadow-sm sm:p-6">
         <h2 className="text-lg font-semibold text-forest">{editingId ? 'Edit centre' : 'Add a centre'}</h2>
         <p className="mt-1 text-xs leading-5 text-muted">Location coordinates and operating hours are stored by the existing centre model.</p>
@@ -174,6 +313,97 @@ export default function AdminCentresPage() {
           </div>
         )}
       </section>
+      {importOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/50 p-3 sm:p-6">
+          <section role="dialog" aria-modal="true" aria-labelledby="centre-import-title"
+            className="max-h-[92vh] w-full max-w-5xl overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl sm:p-7">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <h2 id="centre-import-title" className="text-2xl font-semibold text-forest">Import Centres</h2>
+                <p className="mt-1 text-sm leading-6 text-muted">Upload a CSV or XLSX file, review every row, then import valid records.</p>
+                <p className="mt-1 text-xs text-muted">Maximum 2 MB and 500 records. Operating-hour columns are included because they are required by the centre model.</p>
+              </div>
+              <button type="button" onClick={closeImport} disabled={importLoading}
+                className="rounded-lg px-3 py-2 text-sm font-semibold text-muted hover:bg-stone-100 disabled:opacity-50">Close</button>
+            </div>
+
+            <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-end">
+              <label className="flex-1 text-sm font-medium text-ink">
+                CSV or XLSX file
+                <input ref={fileInputRef} type="file" accept=".csv,.xlsx" onChange={selectImportFile}
+                  disabled={importLoading}
+                  className="mt-2 block w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-emerald-50 file:px-3 file:py-2 file:font-semibold file:text-forest" />
+              </label>
+              {importLoading && <p className="text-sm font-medium text-leaf" role="status">
+                {importSummary ? 'Importing records…' : preview ? 'Importing records…' : 'Reading and validating file…'}
+              </p>}
+            </div>
+            {importFile && <p className="mt-2 text-xs text-muted">Selected: {importFile.name}</p>}
+            {importError && <p className="mt-4 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800" role="alert">{importError}</p>}
+
+            {preview && !importSummary && (
+              <div className="mt-5 grid gap-3 sm:grid-cols-4">
+                <SummaryCard label="Total Records" value={preview.summary.totalRecords} />
+                <SummaryCard label="Ready to Import" value={preview.summary.readyToImport} />
+                <SummaryCard label="Duplicate Records Skipped" value={preview.summary.duplicateRecordsSkipped} />
+                <SummaryCard label="Invalid Records" value={preview.summary.invalidRecords} />
+              </div>
+            )}
+            {importSummary && (
+              <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+                <SummaryCard label="Total Records" value={importSummary.totalRecords} />
+                <SummaryCard label="Successfully Imported" value={importSummary.successfullyImported} />
+                <SummaryCard label="Duplicate Records Skipped" value={importSummary.duplicateRecordsSkipped} />
+                <SummaryCard label="Invalid Records" value={importSummary.invalidRecords} />
+                <SummaryCard label="Failed Records" value={importSummary.failedRecords} />
+              </div>
+            )}
+            {preview?.rows?.length > 0 && (
+              <div className="mt-5 overflow-x-auto rounded-xl border border-stone-200">
+                <table className="w-full min-w-[900px] text-left text-sm">
+                  <thead className="bg-stone-50 text-xs uppercase tracking-wide text-muted">
+                    <tr>{['Row', 'Centre Name', 'Centre Code', 'Village / District', 'State', 'PIN', 'Status', 'Result / Reason'].map((head) => (
+                      <th key={head} className="px-3 py-3">{head}</th>
+                    ))}</tr>
+                  </thead>
+                  <tbody className="divide-y divide-stone-100">
+                    {preview.rows.map((row) => (
+                      <tr key={row.rowNumber}>
+                        <td className="px-3 py-3">{row.rowNumber}</td>
+                        <td className="px-3 py-3">{row.centreName || '—'}</td>
+                        <td className="px-3 py-3">{row.centreCode || '—'}</td>
+                        <td className="px-3 py-3">{[row.village, row.district].filter(Boolean).join(' / ') || '—'}</td>
+                        <td className="px-3 py-3">{row.state || '—'}</td>
+                        <td className="px-3 py-3">{row.pinCode || '—'}</td>
+                        <td className="px-3 py-3">
+                          <span className={row.outcome === 'ready' || row.outcome === 'imported'
+                            ? 'font-medium text-emerald-700'
+                            : row.outcome === 'duplicate' ? 'font-medium text-amber-700' : 'font-medium text-red-700'}>
+                            {outcomeLabels[row.outcome] || row.outcome}
+                          </span>
+                        </td>
+                        <td className="max-w-sm px-3 py-3 text-muted">{row.reason || 'All checks passed'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            <div className="mt-6 flex flex-wrap justify-end gap-2">
+              <button type="button" onClick={closeImport} disabled={importLoading}
+                className="rounded-xl border border-stone-300 px-5 py-3 text-sm font-semibold text-ink disabled:opacity-50">Cancel</button>
+              {preview && !importSummary && (
+                <button type="button" onClick={importPreviewedFile}
+                  disabled={importLoading || preview.summary.readyToImport === 0}
+                  className="inline-flex items-center gap-2 rounded-xl bg-forest px-5 py-3 text-sm font-semibold text-white hover:bg-leaf disabled:cursor-not-allowed disabled:opacity-60">
+                  <Upload size={17} /> {importLoading ? 'Importing…' : `Import ${preview.summary.readyToImport} Valid Records`}
+                </button>
+              )}
+            </div>
+          </section>
+        </div>
+      )}
     </div>
   );
 }

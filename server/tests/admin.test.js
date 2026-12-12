@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
+import { zipSync } from 'fflate';
 import { createApp } from '../app.js';
 import { connectDatabase, disconnectDatabase } from '../config/db.js';
 import { env } from '../config/env.js';
@@ -12,6 +13,10 @@ import { User } from '../models/User.js';
 
 const created = { users: [], centres: [], crops: [], rates: [], seasons: [] };
 const stamp = Date.now().toString(36).toUpperCase();
+const importHeaders = [
+  'Centre Name', 'Centre Code', 'Village', 'District', 'State', 'PIN Code', 'Address',
+  'Contact Number', 'Latitude', 'Longitude', 'Status', 'Operating Hours Start', 'Operating Hours End',
+];
 let server;
 let baseUrl;
 let adminToken;
@@ -28,6 +33,85 @@ async function request(path, { method = 'GET', body, token } = {}) {
     body: body ? JSON.stringify(body) : undefined,
   });
   return { status: response.status, data: await response.json() };
+}
+
+async function requestFile(path, { fileName, body, token, contentType } = {}) {
+  const response = await fetch(`${baseUrl}${path}`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': contentType || (fileName.endsWith('.xlsx')
+        ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+        : 'text/csv'),
+      'X-File-Name': encodeURIComponent(fileName),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body,
+  });
+  return { status: response.status, data: await response.json() };
+}
+
+function centreRow(code, overrides = {}) {
+  return {
+    'Centre Name': 'Bulk test centre',
+    'Centre Code': code,
+    Village: 'Demo Village',
+    District: 'Lucknow',
+    State: 'Uttar Pradesh',
+    'PIN Code': '226001',
+    Address: 'Main Road',
+    'Contact Number': '9876543210',
+    Latitude: '26.8467',
+    Longitude: '80.9462',
+    Status: 'Active',
+    'Operating Hours Start': '09:00',
+    'Operating Hours End': '17:00',
+    ...overrides,
+  };
+}
+
+function csvBuffer(rows) {
+  return Buffer.from([
+    importHeaders.join(','),
+    ...rows.map((row) => importHeaders.map((header) => {
+      const value = String(row[header] ?? '');
+      return `"${value.replaceAll('"', '""')}"`;
+    }).join(',')),
+  ].join('\r\n'), 'utf8');
+}
+
+function escapeXml(value) {
+  return String(value).replace(/[&<>"']/g, (character) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;',
+  })[character]);
+}
+
+function xlsxBuffer(rows) {
+  const columnName = (index) => {
+    let value = '';
+    for (let number = index + 1; number > 0; number = Math.floor((number - 1) / 26)) {
+      value = String.fromCharCode(65 + ((number - 1) % 26)) + value;
+    }
+    return value;
+  };
+  const sheetRows = [importHeaders, ...rows].map((row, rowIndex) => {
+    const cells = importHeaders.map((header, columnIndex) => {
+      const value = rowIndex === 0 ? header : row[header] ?? '';
+      const reference = `${columnName(columnIndex)}${rowIndex + 1}`;
+      return `<c r="${reference}" t="inlineStr"><is><t>${escapeXml(value)}</t></is></c>`;
+    }).join('');
+    return `<row r="${rowIndex + 1}">${cells}</row>`;
+  }).join('');
+  const files = {
+    '[Content_Types].xml': '<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>',
+    '_rels/.rels': '<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>',
+    'xl/workbook.xml': '<?xml version="1.0" encoding="UTF-8"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Centres" sheetId="1" r:id="rId1"/></sheets></workbook>',
+    'xl/_rels/workbook.xml.rels': '<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>',
+    'xl/worksheets/sheet1.xml': `<?xml version="1.0" encoding="UTF-8"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>${sheetRows}</sheetData></worksheet>`,
+  };
+  const zipFiles = Object.fromEntries(
+    Object.entries(files).map(([name, content]) => [name, Buffer.from(content)]),
+  );
+  return Buffer.from(zipSync(zipFiles));
 }
 
 async function roleToken(role) {
@@ -129,6 +213,119 @@ describe('super admin management API', { concurrency: 1, timeout: 60000 }, () =>
     assert.equal(deactivated.data.centre.isActive, false);
   });
 
+  it('previews and imports CSV centres without changing existing centres', async () => {
+    const existingCode = `M${stamp}`.slice(0, 12);
+    const existing = await ProcurementCentre.create({
+      centreCode: existingCode,
+      name: 'Manually entered centre',
+      address: { line1: 'Original road', village: 'Original village', pinCode: '226001' },
+      district: 'Lucknow',
+      state: 'Uttar Pradesh',
+      contactNumber: '9876543210',
+      location: { type: 'Point', coordinates: [80.9462, 26.8467] },
+      operatingHours: { start: '09:00', end: '17:00' },
+    });
+    created.centres.push(existing._id);
+
+    const newCode = `N${stamp}`.slice(0, 12);
+    const csv = csvBuffer([
+      centreRow(existingCode, { 'Centre Name': 'Do not replace existing' }),
+      centreRow(newCode),
+      centreRow(newCode, { 'Centre Name': 'Repeated row' }),
+      centreRow(`P${stamp}`.slice(0, 12), { 'PIN Code': '12345' }),
+      centreRow(`Q${stamp}`.slice(0, 12), { Latitude: '91' }),
+      centreRow(`R${stamp}`.slice(0, 12), { 'Centre Name': '' }),
+      centreRow(`S${stamp}`.slice(0, 12), { 'Contact Number': '12345' }),
+      centreRow(`T${stamp}`.slice(0, 12), { Status: 'Paused' }),
+      centreRow(`V${stamp}`.slice(0, 12), { Longitude: '181' }),
+    ]);
+
+    const preview = await requestFile('/api/v1/admin/centres/import/preview', {
+      fileName: 'centres.csv', body: csv, token: adminToken,
+    });
+    assert.equal(preview.status, 200);
+    assert.equal(preview.data.summary.totalRecords, 9);
+    assert.equal(preview.data.summary.readyToImport, 1);
+    assert.equal(preview.data.summary.duplicateRecordsSkipped, 2);
+    assert.equal(preview.data.summary.invalidRecords, 6);
+    assert.equal(preview.data.rows[0].rowNumber, 2);
+    assert.match(preview.data.rows[0].reason, /already exists/);
+    assert.match(preview.data.rows[3].reason, /PIN code must be 6 digits/);
+    assert.match(preview.data.rows[4].reason, /latitude and longitude/i);
+    assert.match(preview.data.rows[6].reason, /contact number/i);
+    assert.match(preview.data.rows[7].reason, /Status must be Active or Inactive/);
+
+    const imported = await requestFile('/api/v1/admin/centres/import', {
+      fileName: 'centres.csv', body: csv, token: adminToken,
+    });
+    assert.equal(imported.status, 200);
+    assert.equal(imported.data.summary.successfullyImported, 1);
+    assert.equal(imported.data.summary.duplicateRecordsSkipped, 2);
+    const inserted = await ProcurementCentre.findOne({ centreCode: newCode });
+    assert.ok(inserted);
+    created.centres.push(inserted._id);
+    const unchanged = await ProcurementCentre.findById(existing._id);
+    assert.equal(unchanged.name, 'Manually entered centre');
+    assert.equal(unchanged.address.line1, 'Original road');
+  });
+
+  it('imports XLSX centre files', async () => {
+    const code = `X${stamp}`.slice(0, 12);
+    const response = await requestFile('/api/v1/admin/centres/import', {
+      fileName: 'centres.xlsx',
+      body: xlsxBuffer([centreRow(code, { Status: 'Inactive' })]),
+      token: adminToken,
+    });
+    assert.equal(response.status, 200);
+    assert.equal(response.data.summary.successfullyImported, 1);
+    const inserted = await ProcurementCentre.findOne({ centreCode: code });
+    assert.ok(inserted);
+    assert.equal(inserted.isActive, false);
+    created.centres.push(inserted._id);
+  });
+
+  it('rejects empty and unsupported files and protects import routes by role', async () => {
+    const empty = await requestFile('/api/v1/admin/centres/import/preview', {
+      fileName: 'empty.csv', body: Buffer.alloc(0), token: adminToken,
+    });
+    assert.equal(empty.status, 400);
+
+    const unsupported = await requestFile('/api/v1/admin/centres/import/preview', {
+      fileName: 'centres.xls', body: Buffer.from('data'), token: adminToken,
+    });
+    assert.equal(unsupported.status, 415);
+
+    const missingHeader = await requestFile('/api/v1/admin/centres/import/preview', {
+      fileName: 'missing-header.csv',
+      body: Buffer.from('Centre Name,Centre Code\nCentre,ABC1'),
+      token: adminToken,
+    });
+    assert.equal(missingHeader.status, 400);
+    assert.match(missingHeader.data.message, /Missing required columns/);
+
+    const tooManyRecords = await requestFile('/api/v1/admin/centres/import/preview', {
+      fileName: 'too-many.csv',
+      body: csvBuffer(Array.from({ length: 501 }, (_, index) => centreRow(`B${String(index).padStart(4, '0')}`))),
+      token: adminToken,
+    });
+    assert.equal(tooManyRecords.status, 413);
+    assert.match(tooManyRecords.data.message, /maximum of 500 records/);
+
+    const tooLarge = await requestFile('/api/v1/admin/centres/import/preview', {
+      fileName: 'too-large.csv',
+      body: Buffer.alloc(2 * 1024 * 1024 + 1),
+      token: adminToken,
+    });
+    assert.equal(tooLarge.status, 413);
+
+    for (const token of [farmerToken, operatorToken]) {
+      const denied = await requestFile('/api/v1/admin/centres/import', {
+        fileName: 'centres.csv', body: csvBuffer([centreRow(`Z${stamp}`.slice(0, 12))]), token,
+      });
+      assert.equal(denied.status, 403);
+    }
+  });
+
   it('adds and updates crops', async () => {
     const cropCode = `T${stamp}`.slice(0, 12);
     const added = await request('/api/v1/admin/crops', {
@@ -167,6 +364,17 @@ describe('super admin management API', { concurrency: 1, timeout: 60000 }, () =>
       endDate: new Date('2027-03-31T00:00:00.000Z'),
     });
     created.seasons.push(season._id);
+    const inactiveSeason = await ProcurementSeason.create({
+      name: `Inactive admin test ${stamp}`,
+      startDate: new Date('2025-04-01T00:00:00.000Z'),
+      endDate: new Date('2025-09-30T00:00:00.000Z'),
+      isActive: false,
+    });
+    created.seasons.push(inactiveSeason._id);
+    const availableSeasons = await request('/api/v1/admin/seasons', { token: adminToken });
+    assert.ok(availableSeasons.data.seasons.some((item) => item._id === String(season._id)));
+    assert.ok(!availableSeasons.data.seasons.some((item) => item._id === String(inactiveSeason._id)));
+
     const body = {
       crop: String(crop._id),
       season: String(season._id),

@@ -14,6 +14,11 @@
     "seed:development": "npm run seed:development --prefix server",
     "test:auth": "npm run test:auth --prefix server",
     "test:admin": "npm run test:admin --prefix server",
+    "test:farmer": "npm run test:farmer --prefix server",
+    "test:bookings": "npm run test:bookings --prefix server",
+    "test:queue": "npm run test:queue --prefix server",
+    "test:recommendations": "npm run test:recommendations --prefix server",
+    "test:client": "npm run test --prefix client",
     "build:client": "npm run build --prefix client",
     "lint:client": "npm run lint --prefix client"
   }

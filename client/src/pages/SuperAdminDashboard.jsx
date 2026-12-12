@@ -14,12 +14,16 @@ const shortcuts = [
   { to: '/dashboard/super-admin/centres', title: 'Manage Centres', description: 'Add and update procurement centre details.' },
   { to: '/dashboard/super-admin/crops', title: 'Manage Crops', description: 'Maintain the crops available for procurement.' },
   { to: '/dashboard/super-admin/rates', title: 'Manage Crop Rates', description: 'Set crop procurement rates per quintal.' },
+  { to: '/dashboard/super-admin/bookings', title: 'Manage Bookings', description: 'Search bookings and update their status.' },
 ];
 
 export default function SuperAdminDashboard() {
   const [summary, setSummary] = useState(null);
+  const [queueOverview, setQueueOverview] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [queueLoading, setQueueLoading] = useState(true);
   const [error, setError] = useState('');
+  const [queueError, setQueueError] = useState('');
 
   useEffect(() => {
     let active = true;
@@ -29,6 +33,17 @@ export default function SuperAdminDashboard() {
         if (active) setError(requestError.response?.data?.message || 'Could not load dashboard details.');
       })
       .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    api.get('/api/v1/queue/admin-overview')
+      .then(({ data }) => { if (active) setQueueOverview(data.overview); })
+      .catch((requestError) => {
+        if (active) setQueueError(requestError.response?.data?.message || 'Could not load queue overview.');
+      })
+      .finally(() => { if (active) setQueueLoading(false); });
     return () => { active = false; };
   }, []);
 
@@ -49,9 +64,44 @@ export default function SuperAdminDashboard() {
           ))}
         </section>
       )}
+      <section className="mt-8 rounded-2xl border border-stone-200 bg-white p-5 shadow-sm sm:p-6">
+        <h2 className="text-lg font-semibold text-forest">Today’s queue overview</h2>
+        <p className="mt-1 text-sm text-muted">Counts use each centre’s local procurement date.</p>
+        {queueError && <p className="mt-4 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800" role="alert">{queueError}</p>}
+        {queueLoading ? <p className="mt-4 text-sm text-muted" role="status">Loading queue overview…</p> : queueOverview && (
+          <>
+            <div className="mt-4 grid gap-3 sm:grid-cols-3">
+              <QueueStat label="Waiting bookings" value={queueOverview.waitingBookings} />
+              <QueueStat label="Currently processing" value={queueOverview.processingBookings} />
+              <QueueStat label="Completed today" value={queueOverview.completedBookingsToday} />
+            </div>
+            <div className="mt-5 overflow-x-auto">
+              <table className="w-full min-w-[560px] text-left text-sm">
+                <thead className="border-b border-stone-200 text-xs uppercase tracking-wide text-muted">
+                  <tr>{['Centre', 'Date', 'Waiting', 'Processing', 'Completed'].map((heading) => (
+                    <th key={heading} className="px-3 py-3">{heading}</th>
+                  ))}</tr>
+                </thead>
+                <tbody className="divide-y divide-stone-100">
+                  {queueOverview.centres.map((centre) => (
+                    <tr key={centre.centreId}>
+                      <td className="px-3 py-3 font-medium text-forest">{centre.centreName} <span className="text-xs text-muted">({centre.centreCode})</span></td>
+                      <td className="px-3 py-3">{centre.date}</td>
+                      <td className="px-3 py-3">{centre.waitingBookings}</td>
+                      <td className="px-3 py-3">{centre.processingBookings}</td>
+                      <td className="px-3 py-3">{centre.completedBookings}</td>
+                    </tr>
+                  ))}
+                  {!queueOverview.centres.length && <tr><td colSpan="5" className="px-3 py-6 text-center text-muted">No procurement centres.</td></tr>}
+                </tbody>
+              </table>
+            </div>
+          </>
+        )}
+      </section>
       <section className="mt-8">
         <h2 className="text-lg font-semibold text-forest">Management</h2>
-        <div className="mt-4 grid gap-4 md:grid-cols-3">
+        <div className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
           {shortcuts.map((item) => (
             <Link key={item.to} to={item.to}
               className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-emerald-300">
@@ -63,5 +113,14 @@ export default function SuperAdminDashboard() {
         </div>
       </section>
     </div>
+  );
+}
+
+function QueueStat({ label, value }) {
+  return (
+    <article className="rounded-xl bg-canvas p-4">
+      <p className="text-sm text-muted">{label}</p>
+      <p className="mt-1 text-2xl font-semibold text-forest">{value ?? 0}</p>
+    </article>
   );
 }

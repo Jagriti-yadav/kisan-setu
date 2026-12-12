@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AuthContext } from './auth-context';
 import api, { AUTH_TOKEN_KEY } from '../services/api';
+import { roleMismatchMessage } from '../utils/auth';
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
@@ -32,8 +33,12 @@ export function AuthProvider({ children }) {
     };
   }, []);
 
-  async function login(identifier, password) {
+  async function login(identifier, password, selectedRole) {
     const { data } = await api.post('/api/v1/auth/login', { identifier, password });
+    const mismatch = roleMismatchMessage(data.user.role, selectedRole);
+    if (mismatch) {
+      throw Object.assign(new Error(mismatch), { code: 'ROLE_MISMATCH' });
+    }
     window.localStorage.setItem(AUTH_TOKEN_KEY, data.token);
     setUser(data.user);
     return data.user;
@@ -55,8 +60,14 @@ export function AuthProvider({ children }) {
     }
   }
 
+  function updateUserDetails(details) {
+    setUser((current) => current
+      ? { ...current, name: details.name, phone: details.phone }
+      : current);
+  }
+
   const value = useMemo(
-    () => ({ user, loading, login, registerFarmer, logout }),
+    () => ({ user, loading, login, registerFarmer, logout, updateUserDetails }),
     [user, loading],
   );
 

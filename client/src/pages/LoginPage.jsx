@@ -5,13 +5,15 @@ import { useAuth } from '../hooks/useAuth';
 import { dashboardPath } from '../utils/auth';
 
 function requestMessage(error) {
-  return error.response?.data?.message || 'Unable to sign in. Please try again.';
+  return error.response?.data?.message ||
+    (error.code === 'ROLE_MISMATCH' ? error.message : 'Unable to sign in. Please try again.');
 }
 
 export default function LoginPage() {
   const { login } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+  const [selectedRole, setSelectedRole] = useState('farmer');
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -22,7 +24,7 @@ export default function LoginPage() {
     setError('');
     setLoading(true);
     try {
-      const user = await login(identifier, password);
+      const user = await login(identifier, password, selectedRole);
       const returnTo = location.state?.from?.pathname;
       navigate(returnTo || dashboardPath(user.role), { replace: true });
     } catch (requestError) {
@@ -40,6 +42,18 @@ export default function LoginPage() {
         </p>
       ) : null}
       <form className="space-y-5" onSubmit={submit}>
+        <label className="block text-sm font-medium text-ink">
+          Sign in as
+          <select
+            value={selectedRole}
+            onChange={(event) => setSelectedRole(event.target.value)}
+            className="mt-2 w-full rounded-xl border border-stone-300 bg-white px-4 py-3 outline-none transition focus:border-leaf focus:ring-4 focus:ring-emerald-100"
+          >
+            <option value="farmer">Farmer</option>
+            <option value="operator">Operator</option>
+            <option value="super_admin">Admin</option>
+          </select>
+        </label>
         <label className="block text-sm font-medium text-ink">
           Phone or email
           <input

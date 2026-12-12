@@ -1,4 +1,4 @@
-import { LayoutDashboard, Leaf, LogOut, MapPinned, Wheat } from 'lucide-react';
+import { CalendarDays, LayoutDashboard, Leaf, LogOut, MapPinned, Wheat } from 'lucide-react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 
@@ -7,6 +7,7 @@ const links = [
   { to: '/dashboard/super-admin/centres', label: 'Manage Centres', icon: MapPinned },
   { to: '/dashboard/super-admin/crops', label: 'Manage Crops', icon: Wheat },
   { to: '/dashboard/super-admin/rates', label: 'Manage Crop Rates', icon: Leaf },
+  { to: '/dashboard/super-admin/bookings', label: 'Manage Bookings', icon: CalendarDays },
 ];
 
 export default function AdminLayout() {

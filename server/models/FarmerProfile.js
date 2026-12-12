@@ -1,6 +1,12 @@
 import mongoose from 'mongoose';
 import { PROFILE_COMPLETION_STATUSES } from './constants.js';
-import { decimal128, isIfsc, isMaskedAccountNumber, nonNegativeDecimal } from './validators.js';
+import {
+  decimal128,
+  isIfsc,
+  isMaskedAccountNumber,
+  nonNegativeDecimal,
+  validCoordinates,
+} from './validators.js';
 
 const { Schema } = mongoose;
 
@@ -35,6 +41,18 @@ const farmerProfileSchema = new Schema(
             return value == null || value === '' || /^\d{6}$/.test(value);
           },
           message: 'PIN code must be 6 digits',
+        },
+      },
+    },
+    location: {
+      type: { type: String, enum: ['Point'] },
+      coordinates: {
+        type: [Number],
+        validate: {
+          validator(value) {
+            return !value?.length || validCoordinates(value);
+          },
+          message: 'Coordinates must be [longitude, latitude]',
         },
       },
     },
