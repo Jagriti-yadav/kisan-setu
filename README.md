@@ -31,7 +31,7 @@ Copy-Item client\.env.example client\.env
 The Windows service must run as replica set `rs0` so later booking work can use transactions. Editing `C:\Program Files\MongoDB\Server\9.0\bin\mongod.cfg` and restarting the service needs an elevated PowerShell.
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File "C:\Users\MY  PC\kisan-setu\server\scripts\enable-replica-set.ps1"
+powershell -NoProfile -ExecutionPolicy Bypass -File ".\server\scripts\enable-replica-set.ps1"
 ```
 
 The script backs up the config to `mongod.cfg.bak-kisansetu` when that backup is absent, sets `replication.replSetName` to `rs0`, and restarts the `MongoDB` service.
