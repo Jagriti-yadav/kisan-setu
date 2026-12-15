@@ -62,6 +62,19 @@ export function subtractDecimal(left, right) {
   return formatScaled(parseScaled(left) - parseScaled(right));
 }
 
+export function divideDecimal(left, right) {
+  const numerator = parseScaled(left);
+  const denominator = parseScaled(right);
+  if (denominator === 0n) throw new Error('Cannot divide by zero');
+  const scaleFactor = 10n ** BigInt(SCALE);
+  const dividend = numerator * scaleFactor;
+  const negative = (numerator < 0n) !== (denominator < 0n);
+  const absolute = dividend < 0n ? -dividend : dividend;
+  const divisor = denominator < 0n ? -denominator : denominator;
+  const quotient = (absolute + divisor / 2n) / divisor;
+  return formatScaled(negative ? -quotient : quotient);
+}
+
 export function multiplyDecimal(left, right) {
   const product = parseScaled(left) * parseScaled(right);
   const divisor = 10n ** BigInt(SCALE);

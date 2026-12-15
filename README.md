@@ -1,6 +1,32 @@
 # KisanSetu
 
-Smart agricultural procurement management system. Phase 6B adds explainable Smart Centre Recommendations using distance, slot-scoped Phase 6A queue data, verified crop rates, and open booking places. Phase 6A adds centre/slot-scoped queue positions, transparent wait estimates, operator queue tools, and a Super Admin workload overview. No trained ML model, Socket.IO, weighment, or payment processing is included.
+Smart agricultural procurement management system. Existing features include farmer authentication and profiles, centre/crop/rate management, slot booking and tokens, role-protected booking management, queue estimates and explainable rule-based centre recommendations. Procurement processing supports weighment, quality assessment and manual/demo payment records.
+
+## Market Price Comparison
+
+Super Admins can open **Manage Market Prices** to preview and import the downloaded CSV archive from data.gov.in. Import validates the source headers and each record, reports invalid and duplicate rows, and uses batch insertion. Existing market-price records are not deleted or overwritten. Exact source rows are deduplicated using a hash of the source fields.
+
+The CSV must have these headers (order may vary, names must match exactly):
+
+```text
+State,District,Market,Commodity,Variety,Grade,Arrival_Date,Min_x0020_Price,Max_x0020_Price,Modal_x0020_Price
+```
+
+Upload supports `.csv` only, with an 8 MB size limit. Dates accept `DD/MM/YYYY` and `YYYY-MM-DD`; the original date string and normalized date are both stored. Prices are stored as source values. The CSV has no unit column and the source documentation could not be verified in this environment, so mandi prices are labelled **unit unverified** and no difference from the government rate is calculated. No external API or sample/demo price source is used.
+
+Farmer **Market Price Comparison** filters to Uttar Pradesh and the five districts Meerut, Muzaffarnagar, Baghpat, Ghaziabad and Hapur. It supports crop, own/nearby district, arrival-date range and modal-price sorting. Rows show arrival and import dates, source, and historical freshness; the page does not claim prices are live. An approved government procurement rate is shown only for the selected crop and an active Uttar Pradesh procurement season. Comparison remains disabled until the mandi unit is documented and verified.
+
+Market price APIs:
+
+| Method | Path | Access |
+| --- | --- | --- |
+| `GET` | `/api/v1/admin/market-prices/summary` | Super Admin; imported count and latest arrival/import dates |
+| `GET` | `/api/v1/admin/market-prices` | Super Admin; filters, sorting and pagination |
+| `POST` | `/api/v1/admin/market-prices/import/preview` | Super Admin; raw CSV body, `X-File-Name` header |
+| `POST` | `/api/v1/admin/market-prices/import` | Super Admin; raw CSV body, `X-File-Name` header |
+| `GET` | `/api/v1/farmer/market-prices?cropId=&district=&arrivalDateFrom=&arrivalDateTo=&includeNearby=&sort=` | Farmer |
+
+No new environment variables are required. The model/index is created by the existing database startup index initialization. Run the module tests with `npm run test:market-prices --prefix server`; run the complete verification commands listed later in this README.
 
 ## Requirements
 
@@ -129,7 +155,7 @@ Backend routes:
 | `PATCH` | `/api/v1/farmer/profile` | Farmer; own name, phone, and profile fields |
 | `GET` | `/api/v1/farmer/centres` | Farmer; active centres with public details only |
 | `GET` | `/api/v1/farmer/crops` | Farmer; active crops |
-| `GET` | `/api/v1/farmer/crop-rates` | Farmer; current approved rates for active crops/seasons |
+| `GET` | `/api/v1/farmer/crop-rates` | Farmer; approved rates overlapping active current or upcoming seasons |
 | `POST` | `/api/v1/farmer/recommend-centres` | Farmer; eligible centres ranked for crop, quantity, and coordinates |
 | `GET` | `/api/v1/admin/dashboard` | Super Admin |
 | `GET`, `POST` | `/api/v1/admin/centres` | Super Admin |
@@ -141,7 +167,7 @@ Backend routes:
 | `GET`, `POST` | `/api/v1/admin/crop-rates` | Super Admin |
 | `PATCH`, `DELETE` | `/api/v1/admin/crop-rates/:id` | Super Admin; delete deactivates |
 | `GET` | `/api/v1/admin/seasons` | Super Admin; active rate season options |
-| `GET` | `/api/v1/bookings/available-slots` | Farmer; active, applicable slots for centre/crop/season |
+| `GET` | `/api/v1/bookings/available-slots` | Farmer; date summaries and available, full, or expired slots for centre/crop/season |
 | `POST` | `/api/v1/bookings` | Farmer; reserve a slot and generate a token |
 | `GET` | `/api/v1/bookings/mine` | Farmer; own bookings only |
 | `GET` | `/api/v1/bookings/:id` | Farmer (own), Operator (assigned centre), or Super Admin |
@@ -155,7 +181,7 @@ All management APIs verify the JWT and load the current user from MongoDB before
 
 ### Slot booking and tokens
 
-Farmers use **Book a Slot** to choose an active centre, a crop and season with an approved rate valid for the selected date, and an available time slot. Dates and times are listed from existing `ProcurementSlot` records. The server validates every reference and quantity, reserves capacity with a compare-and-update inside a MongoDB transaction, and creates the booking, initial status-history entry, and unique token in that same transaction. Tokens are generated by the existing `TokenSequence` allocator and have the form `KSN-{CENTRECODE}-YYYYMMDD-0001`; client-supplied tokens or prices are ignored.
+Farmers use **Book a Slot** to choose an active centre, a crop and active season with an approved rate valid for the selected date, and an available time slot. The date-wise calendar summarizes slot counts and remaining capacity; full and expired slots remain visible but cannot be selected. Availability is refreshed after a successful reservation. Market Price CSV records are reference prices only and are never treated as approved procurement rates. The server validates every reference and quantity, reserves capacity using the slot's configured capacity with a compare-and-update inside a MongoDB transaction, and creates the booking, initial status-history entry, and unique token in that same transaction. Tokens are generated by the existing `TokenSequence` allocator and have the form `KSN-{CENTRECODE}-YYYYMMDD-0001`; client-supplied tokens or prices are ignored.
 
 Farmers can see their own bookings under **My Bookings**. Super Admins can search all bookings and filter by date and status. Operators see and update bookings only for centres with an active `OperatorAssignment`. The simple status labels use the existing booking enum values: Confirmed (`booked`), Arrived (`in_queue`), In Progress (`called`), Completed (`procured`), and Cancelled (`cancelled`). Status changes are sequential and recorded in `BookingStatusHistory`. Cancelling a booking releases its slot capacity.
 
@@ -176,13 +202,13 @@ Relevant checks: `npm run test:bookings --prefix server`, `npm run test:queue --
 
 The live queue is scoped to a **procurement centre, date, and slot**. Only bookings marked Arrived (`in_queue`) are waiting; Called, Weighing, and Quality Check bookings count as processing. Confirmed (`booked`) reservations receive a queue position after the operator marks them Arrived. Completed (`procured`), Rejected, and Cancelled bookings are excluded. Queue order is stable by booking creation time, then token. The status API prevents an operator from calling a later waiting farmer first or starting a second processing booking in the same slot.
 
-The queue-status endpoint returns the farmer’s own position, number ahead, and currently processing token without exposing other farmers’ details. Operators see today’s queues only for active assigned centres. The Super Admin overview counts waiting, processing, and completed bookings for each centre’s local date. Operators see assigned centres with an active assignment. Farmers and operators can refresh manually; no continuous polling or real-time service is used.
+Before arrival, Confirmed bookings show an estimate of earlier eligible bookings and an estimated service window, not a guaranteed queue position. The page displays: “Estimated queue information may change depending on farmer arrivals, cancellations and processing time.” After the operator marks the farmer Arrived, the queue-status endpoint returns the farmer’s live position, number ahead, and currently processing token without exposing other farmers’ details. Operators see today’s queues only for active assigned centres. The Super Admin overview counts waiting, processing, and completed bookings for each centre’s local date. Farmers and operators can refresh manually; no continuous polling or real-time service is used.
 
 Wait times are estimates, not guarantees. For a centre, the API averages completed processing durations from `called` to `procured` status-history entries in the last 30 days once it has at least three valid samples (durations over 24 hours are ignored). Until then it uses `QUEUE_DEFAULT_PROCESSING_MINUTES` (defaults to 30; set it in `server/.env`). A waiting farmer’s estimate is the remaining estimated time for the current processing token plus the average duration for each earlier waiting farmer. The API reports whether it used historical data or the configured default.
 
 Manual verification:
 
-1. As a Farmer, open one of your booking details. Refresh **Queue Status**; an Arrived booking shows its position, farmers ahead, the current token, and the estimated wait. A merely Confirmed booking explains that its position appears after check-in.
+1. As a Farmer, open one of your booking details. A Confirmed booking shows estimated earlier bookings and a service window without a guaranteed position. After arrival is recorded by the operator, refresh **Queue Status** to see the live position, farmers ahead, the current token, and estimated wait.
 2. As an assigned Operator, open **Centre Bookings**. Use the existing booking table to mark an eligible booking Arrived, refresh the queue, then call the highlighted next farmer. Mark the current token completed before calling the following farmer.
 3. As Super Admin, open the dashboard’s **Today’s queue overview** and compare centre-level waiting, processing, and completed counts.
 4. To test estimates, create at least three completed bookings with `called` and `procured` history at the same centre; otherwise the configured default is used. Operator access requires an active `OperatorAssignment`.

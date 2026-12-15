@@ -7,11 +7,12 @@ import { createAuthToken } from '../middleware/authenticate.js';
 import { Crop } from '../models/Crop.js';
 import { CropRate } from '../models/CropRate.js';
 import { FarmerProfile } from '../models/FarmerProfile.js';
+import { MarketPrice } from '../models/MarketPrice.js';
 import { ProcurementCentre } from '../models/ProcurementCentre.js';
 import { ProcurementSeason } from '../models/ProcurementSeason.js';
 import { User } from '../models/User.js';
 
-const created = { users: [], profiles: [], centres: [], crops: [], rates: [], seasons: [] };
+const created = { users: [], profiles: [], centres: [], crops: [], rates: [], seasons: [], marketPrices: [] };
 let server;
 let baseUrl;
 let farmer;
@@ -96,7 +97,13 @@ describe('farmer module API', { concurrency: 1, timeout: 60000 }, () => {
       endDate: new Date(now.getTime() + 86400000),
       isActive: false,
     });
-    created.seasons.push(activeSeason._id, inactiveSeason._id);
+    const futureSeason = await ProcurementSeason.create({
+      name: `Future farmer test season ${now.getTime()}`,
+      startDate: new Date(now.getTime() + 5 * 86400000),
+      endDate: new Date(now.getTime() + 20 * 86400000),
+      isActive: true,
+    });
+    created.seasons.push(activeSeason._id, inactiveSeason._id, futureSeason._id);
 
     centre = await ProcurementCentre.create({
       centreCode: `F${Date.now().toString(36)}`.slice(0, 12),
@@ -167,7 +174,31 @@ describe('farmer module API', { concurrency: 1, timeout: 60000 }, () => {
       approval: { status: 'approved', approvedBy: admin._id, approvedAt: now },
       isActive: true,
     });
-    created.rates.push(rate._id, expiredRate._id, inactiveCropRate._id, inactiveSeasonRate._id);
+    const futureRate = await CropRate.create({
+      crop: activeCrop._id,
+      season: futureSeason._id,
+      msp: '2600',
+      procurementRate: '2550',
+      effectiveFrom: new Date(now.getTime() + 5 * 86400000),
+      effectiveTo: new Date(now.getTime() + 20 * 86400000),
+      officialSource: 'Future test source',
+      approval: { status: 'approved', approvedBy: admin._id, approvedAt: now },
+      isActive: true,
+    });
+    const marketPrice = await MarketPrice.create({
+      state: 'Uttar Pradesh',
+      district: 'Lucknow',
+      market: 'Farmer Test Mandi',
+      commodity: activeCrop.name,
+      arrivalDate: now,
+      arrivalDateRaw: now.toISOString(),
+      minPrice: '2400',
+      maxPrice: '2600',
+      modalPrice: '2500',
+      sourceKey: `farmer-test-${now.getTime()}`,
+    });
+    created.marketPrices.push(marketPrice._id);
+    created.rates.push(rate._id, expiredRate._id, inactiveCropRate._id, inactiveSeasonRate._id, futureRate._id);
 
     server = createApp().listen(0, '127.0.0.1');
     await new Promise((resolve, reject) => {
@@ -182,6 +213,7 @@ describe('farmer module API', { concurrency: 1, timeout: 60000 }, () => {
       await new Promise((resolve, reject) => server.close((error) => (error ? reject(error) : resolve())));
     }
     if (created.rates.length) await CropRate.deleteMany({ _id: { $in: created.rates } });
+    if (created.marketPrices.length) await MarketPrice.deleteMany({ _id: { $in: created.marketPrices } });
     if (created.seasons.length) await ProcurementSeason.deleteMany({ _id: { $in: created.seasons } });
     if (created.profiles.length) await FarmerProfile.deleteMany({ _id: { $in: created.profiles } });
     if (created.centres.length) await ProcurementCentre.deleteMany({ _id: { $in: created.centres } });
@@ -255,7 +287,7 @@ describe('farmer module API', { concurrency: 1, timeout: 60000 }, () => {
     assert.equal(Object.hasOwn(testCentre, 'settings'), false);
   });
 
-  it('returns active crops and only currently valid approved rates', async () => {
+  it('returns active crops and approved rates for active current or upcoming seasons only', async () => {
     const cropsResponse = await request('/api/v1/farmer/crops', { token: farmerToken });
     assert.equal(cropsResponse.status, 200);
     const activeCropResult = cropsResponse.data.crops.find((item) => item._id === String(activeCrop._id));
@@ -268,10 +300,10 @@ describe('farmer module API', { concurrency: 1, timeout: 60000 }, () => {
     const activeCropRates = ratesResponse.data.cropRates.filter(
       (item) => item.crop?._id === String(activeCrop._id),
     );
-    assert.equal(activeCropRates.length, 1);
-    assert.equal(activeCropRates[0]._id, String(rate._id));
-    assert.equal(activeCropRates[0].crop.name, activeCrop.name);
-    assert.equal(activeCropRates[0].season._id, String(activeSeason._id));
+    assert.equal(activeCropRates.length, 2);
+    assert.ok(activeCropRates.some((item) => item._id === String(rate._id)));
+    assert.equal(activeCropRates.some((item) => item.season.name.startsWith('Inactive')), false);
+    assert.ok(activeCropRates.some((item) => item.season.name.startsWith('Future')));
     assert.equal(Object.hasOwn(activeCropRates[0], 'officialSource'), false);
     assert.equal(Object.hasOwn(activeCropRates[0], 'approval'), false);
   });

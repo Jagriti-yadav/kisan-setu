@@ -20,11 +20,12 @@ export async function listAvailableCrops(req, res) {
 
 export async function listCurrentCropRates(req, res) {
   const now = new Date();
+  const today = new Date();
+  today.setUTCHours(0, 0, 0, 0);
   const cropRates = await CropRate.find({
     isActive: true,
     'approval.status': 'approved',
-    effectiveFrom: { $lte: now },
-    $or: [{ effectiveTo: null }, { effectiveTo: { $gte: now } }],
+    $or: [{ effectiveTo: null }, { effectiveTo: { $gte: today } }],
   })
     .select('crop season centre procurementRate msp effectiveFrom effectiveTo')
     .populate({ path: 'crop', select: 'name cropCode category', match: { isActive: true } })
@@ -32,12 +33,17 @@ export async function listCurrentCropRates(req, res) {
     .populate({
       path: 'season',
       select: 'name startDate endDate',
-      match: { isActive: true, startDate: { $lte: now }, endDate: { $gte: now } },
+      match: { isActive: true, endDate: { $gte: today } },
     })
     .sort({ effectiveFrom: -1 })
     .lean();
 
   return res.json({
-    cropRates: cropRates.filter((rate) => rate.crop && rate.season),
+    cropRates: cropRates.filter((rate) => (
+      rate.crop &&
+      rate.season &&
+      rate.effectiveFrom <= rate.season.endDate &&
+      (!rate.effectiveTo || rate.effectiveTo >= (rate.season.startDate > now ? rate.season.startDate : now))
+    )),
   });
 }

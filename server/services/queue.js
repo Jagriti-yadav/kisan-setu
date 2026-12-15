@@ -5,6 +5,7 @@ import { BookingStatusHistory } from '../models/BookingStatusHistory.js';
 export const PROCESSING_STATUSES = ['called', 'weighing', 'quality_check'];
 export const QUEUE_STATUSES = ['in_queue', ...PROCESSING_STATUSES];
 
+const PRE_ARRIVAL_ELIGIBLE_STATUSES = ['booked', ...QUEUE_STATUSES];
 const HISTORICAL_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
 const MAX_HISTORICAL_BOOKINGS = 100;
 const MIN_HISTORICAL_SAMPLES = 3;
@@ -19,6 +20,84 @@ function compareBookingOrder(left, right) {
   return leftTime - rightTime ||
     String(left.token).localeCompare(String(right.token)) ||
     idOf(left).localeCompare(idOf(right));
+}
+
+function formatEstimatedTime(minutes) {
+  const dayOffset = Math.floor(minutes / (24 * 60));
+  const minutesInDay = minutes % (24 * 60);
+  const hours = String(Math.floor(minutesInDay / 60)).padStart(2, '0');
+  const remainder = String(minutesInDay % 60).padStart(2, '0');
+  return `${hours}:${remainder}${dayOffset ? ` (+${dayOffset}d)` : ''}`;
+}
+
+function estimatedServiceWindow(startTime, waitingMinutes, serviceMinutes) {
+  if (!startTime) return null;
+  const [hours, minutes] = startTime.split(':').map(Number);
+  const start = hours * 60 + minutes + waitingMinutes;
+  return `${formatEstimatedTime(start)}–${formatEstimatedTime(start + serviceMinutes)}`;
+}
+
+export function buildPreArrivalEstimate(booking, eligibleBookings, processingTime) {
+  const bookingId = idOf(booking);
+  const centreId = idOf(booking.centre);
+  const slotId = idOf(booking.slot);
+  const procurementDate = dateKeyInTimezone(
+    new Date(booking.procurementDate),
+    'UTC',
+  );
+  const orderedBookings = eligibleBookings
+    .filter((candidate) => (
+      PRE_ARRIVAL_ELIGIBLE_STATUSES.includes(candidate.status) &&
+      idOf(candidate.centre) === centreId &&
+      idOf(candidate.slot) === slotId &&
+      dateKeyInTimezone(new Date(candidate.procurementDate), 'UTC') === procurementDate
+    ))
+    .sort(compareBookingOrder);
+  const bookingIndex = orderedBookings.findIndex((candidate) => idOf(candidate) === bookingId);
+  if (bookingIndex < 0) return null;
+
+  const estimatedWaitingMinutes = bookingIndex * processingTime.minutes;
+  return {
+    estimatedBookingsAhead: bookingIndex,
+    estimatedWaitingMinutes,
+    estimatedServiceWindow: estimatedServiceWindow(
+      booking.slot?.startTime,
+      estimatedWaitingMinutes,
+      processingTime.minutes,
+    ),
+    processingTimeEstimate: processingTime,
+  };
+}
+
+export async function getPreArrivalEstimates(bookings, now = new Date()) {
+  const confirmedBookings = bookings.filter((booking) => booking.status === 'booked' && booking.slot);
+  if (!confirmedBookings.length) return new Map();
+
+  const slotIds = [...new Set(confirmedBookings.map((booking) => idOf(booking.slot)))];
+  const eligibleBookings = await Booking.find({
+    slot: { $in: slotIds },
+    status: { $in: PRE_ARRIVAL_ELIGIBLE_STATUSES },
+  })
+    .select('_id centre slot procurementDate token bookingDate status')
+    .lean();
+  const centreIds = [...new Set(confirmedBookings.map((booking) => idOf(booking.centre)))];
+  const processingTimes = new Map(await Promise.all(
+    centreIds.map(async (centreId) => [
+      centreId,
+      await getProcessingTimeEstimate(centreId, now),
+    ]),
+  ));
+  const estimates = new Map();
+
+  for (const booking of confirmedBookings) {
+    const estimate = buildPreArrivalEstimate(
+      booking,
+      eligibleBookings,
+      processingTimes.get(idOf(booking.centre)),
+    );
+    if (estimate) estimates.set(idOf(booking), estimate);
+  }
+  return estimates;
 }
 
 function dateKeyInTimezone(value, timeZone) {

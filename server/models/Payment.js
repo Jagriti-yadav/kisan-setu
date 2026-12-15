@@ -1,6 +1,6 @@
 import mongoose from 'mongoose';
 import { PAYMENT_METHODS, PAYMENT_STATUSES } from './constants.js';
-import { decimal128, positiveDecimal } from './validators.js';
+import { decimal128, nonNegativeDecimal, positiveDecimal } from './validators.js';
 
 const { Schema } = mongoose;
 
@@ -11,6 +11,23 @@ const paymentSchema = new Schema(
       required: true,
       validate: positiveDecimal('Payment amount must be greater than zero'),
     }),
+    acceptedQuantity: decimal128({ validate: nonNegativeDecimal('Accepted quantity cannot be negative') }),
+    applicableRate: decimal128({ validate: positiveDecimal('Applicable rate must be greater than zero') }),
+    grossAmount: decimal128({ validate: nonNegativeDecimal('Gross amount cannot be negative') }),
+    deductions: decimal128({ validate: nonNegativeDecimal('Deductions cannot be negative') }),
+    netPayableAmount: decimal128({ validate: nonNegativeDecimal('Net payable amount cannot be negative') }),
+    paymentDate: { type: Date },
+    transactions: {
+      type: [{
+        amount: decimal128({ required: true, validate: positiveDecimal('Payment amount must be greater than zero') }),
+        referenceNumber: { type: String, trim: true, maxlength: 120, required: true },
+        paymentDate: { type: Date, required: true },
+        recordedBy: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+        recordedAt: { type: Date, required: true, default: () => new Date() },
+        demo: { type: Boolean, default: true },
+      }],
+      default: [],
+    },
     status: { type: String, required: true, enum: PAYMENT_STATUSES, default: 'pending' },
     paymentMethod: { type: String, required: true, enum: PAYMENT_METHODS },
     transactionReference: { type: String, trim: true, maxlength: 120 },

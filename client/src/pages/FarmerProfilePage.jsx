@@ -1,15 +1,17 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { LocateFixed } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import api from '../services/api';
 import { detectAddress } from '../utils/location';
-
-function messageFrom(error) {
-  return error.response?.data?.message || 'Could not load or save your profile. Please try again.';
-}
+import { useLanguage } from '../context/LanguageContext';
+import { translateApiMessage } from '../i18n/messages';
 
 export default function FarmerProfilePage() {
   const { updateUserDetails } = useAuth();
+  const { language, t } = useLanguage();
+  const copy = t.farmer.profile;
+  const copyRef = useRef({ language, copy });
+  useEffect(() => { copyRef.current = { language, copy }; }, [language, copy]);
   const [form, setForm] = useState({
     name: '', phone: '', fatherOrSpouseName: '',
     line1: '', village: '', district: '', state: '', pinCode: '',
@@ -53,7 +55,13 @@ export default function FarmerProfilePage() {
           pinCode: data.profile.address?.pinCode || '',
         });
       })
-      .catch((requestError) => { if (active) setError(messageFrom(requestError)); })
+      .catch((requestError) => {
+        if (active) setError(translateApiMessage(
+          requestError.response?.data?.message,
+          copyRef.current.language,
+          copyRef.current.copy.loadSaveError,
+        ));
+      })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, []);
@@ -74,13 +82,13 @@ export default function FarmerProfilePage() {
       const coordinateLabel = `${latitude.toFixed(5)}, ${longitude.toFixed(5)}`;
       setCoordinatesText(`Coordinates: ${coordinateLabel}`);
       if (result.lookupFailed) {
-        setLocationNotice('Address lookup could not provide address details. Coordinates will be saved with your profile when you save it.');
+        setLocationNotice(copy.addressUnavailable);
       } else {
         setForm((current) => ({ ...current, ...result.address }));
-        setLocationNotice('Available address fields were filled. Review them; coordinates will also be saved with your profile.');
+        setLocationNotice(copy.addressFilled);
       }
     } catch (locationError) {
-      setError(locationError.message || 'Could not detect your location. Please try again.');
+      setError(translateApiMessage(locationError.message, language, copy.locationError));
     } finally {
       setDetectingLocation(false);
     }
@@ -125,9 +133,9 @@ export default function FarmerProfilePage() {
       }
       setForm((current) => ({ ...current, name: data.user.name, phone: data.user.phone }));
       updateUserDetails(data.user);
-      setSuccess('Your profile has been saved.');
+      setSuccess(copy.saved);
     } catch (requestError) {
-      setError(messageFrom(requestError));
+      setError(translateApiMessage(requestError.response?.data?.message, language, copy.loadSaveError));
     } finally {
       setSaving(false);
     }
@@ -135,76 +143,88 @@ export default function FarmerProfilePage() {
 
   return (
     <div>
-      <p className="text-sm font-semibold uppercase tracking-[0.16em] text-leaf">Farmer account</p>
-      <h1 className="mt-2 text-3xl font-semibold tracking-tight text-forest">My Profile</h1>
-      <p className="mt-2 text-sm text-muted">Update your contact and address details. Your role and account security settings cannot be changed here.</p>
+      <p className="text-sm font-semibold uppercase tracking-[0.16em] text-leaf">{t.farmer.farmerAccount}</p>
+      <h1 className="mt-2 text-3xl font-semibold tracking-tight text-forest">{copy.title}</h1>
+      <p className="mt-2 text-sm text-muted">{copy.intro}</p>
       <section className="mt-6 rounded-2xl border border-stone-200 bg-white p-5 shadow-sm sm:p-7">
-        {loading ? <p className="text-sm text-muted" role="status">Loading your profile…</p> : profile && (
+        {loading ? <p className="text-sm text-muted" role="status">{copy.loading}</p> : profile && (
           <form onSubmit={saveProfile} className="grid gap-5 sm:grid-cols-2">
-            <label className="text-sm font-medium text-ink">Full name
+            <label className="text-sm font-medium text-ink">{copy.fullName}
               <input required name="name" value={form.name} onChange={change} maxLength="120" autoComplete="name"
                 className="mt-2 w-full rounded-xl border border-stone-300 px-4 py-3 outline-none focus:border-leaf focus:ring-4 focus:ring-emerald-100" />
             </label>
-            <label className="text-sm font-medium text-ink">Phone number
+            <label className="text-sm font-medium text-ink">{copy.phone}
               <input required name="phone" type="tel" value={form.phone} onChange={change}
                 pattern="[6-9][0-9]{9}" maxLength="10" autoComplete="tel"
-                title="Enter a valid 10-digit Indian mobile number"
+                title={copy.validPhone}
                 className="mt-2 w-full rounded-xl border border-stone-300 px-4 py-3 outline-none focus:border-leaf focus:ring-4 focus:ring-emerald-100" />
             </label>
-            <label className="text-sm font-medium text-ink sm:col-span-2">Father or spouse name
+            <label className="text-sm font-medium text-ink sm:col-span-2">{copy.fatherOrSpouse}
               <input name="fatherOrSpouseName" value={form.fatherOrSpouseName} onChange={change} maxLength="120"
                 className="mt-2 w-full rounded-xl border border-stone-300 px-4 py-3 outline-none focus:border-leaf focus:ring-4 focus:ring-emerald-100" />
             </label>
 
             <div className="sm:col-span-2">
-              <h2 className="text-lg font-semibold text-forest">Address details</h2>
-              <p className="mt-1 text-sm text-muted">Detect a suggested address or enter the fields yourself.</p>
+              <h2 className="text-lg font-semibold text-forest">{copy.addressDetails}</h2>
+              <p className="mt-1 text-sm text-muted">{copy.addressHelp}</p>
               <button type="button" onClick={detectMyLocation} disabled={detectingLocation}
                 className="mt-4 inline-flex items-center gap-2 rounded-xl border border-emerald-700 px-4 py-2.5 text-sm font-semibold text-forest hover:bg-emerald-50 disabled:cursor-wait disabled:opacity-70">
                 <LocateFixed size={18} />
-                {detectingLocation ? 'Detecting location…' : 'Detect My Location'}
+                {detectingLocation ? copy.detectingLocation : copy.detectLocation}
               </button>
               <p className="mt-2 text-xs text-muted">
-                Location is requested only when you click. Reverse geocoding by{' '}
+                {copy.locationRequested}{' '}
                 <a className="font-medium text-leaf underline" href="https://www.openstreetmap.org/copyright"
                   target="_blank" rel="noreferrer">© OpenStreetMap contributors</a>.
               </p>
-              {coordinatesText && <p className="mt-3 text-sm text-muted" role="status">{coordinatesText}</p>}
-              {locationNotice && <p className="mt-2 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900" role="status">{locationNotice}</p>}
+              {coordinatesText && <p className="mt-3 text-sm text-muted" role="status">
+                {coordinatesText.startsWith('Saved coordinates: ')
+                  ? `${copy.savedCoordinates} ${coordinatesText.slice('Saved coordinates: '.length)}`
+                  : `${copy.coordinates} ${coordinatesText.slice('Coordinates: '.length)}`}
+              </p>}
+              {locationNotice && <p className="mt-2 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900" role="status">
+                {translateApiMessage(locationNotice, language, copy.addressUnavailable)}
+              </p>}
             </div>
-            <label className="text-sm font-medium text-ink sm:col-span-2">Address / street
+            <label className="text-sm font-medium text-ink sm:col-span-2">{copy.address}
               <input name="line1" value={form.line1} onChange={change} maxLength="200" autoComplete="street-address"
                 className="mt-2 w-full rounded-xl border border-stone-300 px-4 py-3 outline-none focus:border-leaf focus:ring-4 focus:ring-emerald-100" />
             </label>
-            <label className="text-sm font-medium text-ink">Village / town
+            <label className="text-sm font-medium text-ink">{copy.village}
               <input required name="village" value={form.village} onChange={change} maxLength="120" autoComplete="address-level3"
                 className="mt-2 w-full rounded-xl border border-stone-300 px-4 py-3 outline-none focus:border-leaf focus:ring-4 focus:ring-emerald-100" />
             </label>
-            <label className="text-sm font-medium text-ink">District
+            <label className="text-sm font-medium text-ink">{copy.district}
               <input required name="district" value={form.district} onChange={change} maxLength="120" autoComplete="address-level2"
                 className="mt-2 w-full rounded-xl border border-stone-300 px-4 py-3 outline-none focus:border-leaf focus:ring-4 focus:ring-emerald-100" />
             </label>
-            <label className="text-sm font-medium text-ink">State
+            <label className="text-sm font-medium text-ink">{copy.state}
               <input required name="state" value={form.state} onChange={change} maxLength="120" autoComplete="address-level1"
                 className="mt-2 w-full rounded-xl border border-stone-300 px-4 py-3 outline-none focus:border-leaf focus:ring-4 focus:ring-emerald-100" />
             </label>
-            <label className="text-sm font-medium text-ink">PIN code
+            <label className="text-sm font-medium text-ink">{copy.pinCode}
               <input required name="pinCode" value={form.pinCode} onChange={change} inputMode="numeric"
                 pattern="[0-9]{6}" maxLength="6" autoComplete="postal-code"
-                title="Enter a 6-digit PIN code"
+                title={copy.validPin}
                 className="mt-2 w-full rounded-xl border border-stone-300 px-4 py-3 outline-none focus:border-leaf focus:ring-4 focus:ring-emerald-100" />
             </label>
-            {error && <p className="sm:col-span-2 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800" role="alert">{error}</p>}
-            {success && <p className="sm:col-span-2 rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800" role="status">{success}</p>}
+            {error && <p className="sm:col-span-2 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800" role="alert">
+              {translateApiMessage(error, language, copy.loadSaveError)}
+            </p>}
+            {success && <p className="sm:col-span-2 rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800" role="status">
+              {translateApiMessage(success, language, copy.saved)}
+            </p>}
             <div className="sm:col-span-2">
               <button disabled={saving || detectingLocation}
                 className="rounded-xl bg-forest px-5 py-3 text-sm font-semibold text-white hover:bg-leaf disabled:opacity-70">
-                {saving ? 'Saving…' : 'Save profile'}
+                {saving ? copy.saving : copy.save}
               </button>
             </div>
           </form>
         )}
-        {!loading && error && !profile && <p className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800" role="alert">{error}</p>}
+        {!loading && error && !profile && <p className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800" role="alert">
+          {translateApiMessage(error, language, copy.loadSaveError)}
+        </p>}
       </section>
     </div>
   );

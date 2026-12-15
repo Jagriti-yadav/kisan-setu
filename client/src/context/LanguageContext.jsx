@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
-import { messages } from '../i18n/messages';
+import { messages, translateText } from '../i18n/messages';
 
 const LanguageContext = createContext(null);
 const STORAGE_KEY = 'kisansetu.language';
@@ -20,6 +20,7 @@ export function LanguageProvider({ children }) {
       language,
       setLanguage,
       t: messages[language],
+      translate: (text) => translateText(text, language),
     }),
     [language],
   );

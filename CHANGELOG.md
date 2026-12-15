@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.12.0 — 2026-12-13
+
+### Added
+- Super Admin CSV preview/import and record management for actual data.gov.in market-price datasets.
+- Farmer Market Price Comparison for five Uttar Pradesh districts with crop/date filters, sorting, source and freshness metadata.
+- MarketPrice model with source deduplication key and location/crop/arrival/import date indexes.
+- API and integration tests for CSV validation/import, duplicate rows, role access, filtering, empty results and government-rate lookup.
+
+### Notes
+- No live external API or sample prices are used. Mandi unit is unverified from accessible dataset documentation; government/mandi price differences are therefore not calculated.
+- Imports are additive and retain original Arrival_Date text, normalized arrival date, source and import timestamp.
+
+## 0.11.0 — 2026-12-13
+
+### Added
+- Unified farmer procurement journey, weighment, quality assessment, manual/demo payment history, financial overview, and mandi price comparison pages/APIs.
+- Mandi price comparison uses uploaded source CSV data, not a live API or demo fallback.
+- Reused existing Booking, BookingStatusHistory, WeighmentRecord, QualityAssessment, Payment, CropRate, and ProcurementReceipt relationships.
+
 ## 0.10.0 — 2026-12-12
 
 Phase 6B Smart Procurement Centre Recommendation Engine.

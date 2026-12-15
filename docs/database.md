@@ -18,12 +18,13 @@ payment records are inserted.
 | `ProcurementSeason` | `procurement_seasons` | Season date window, jurisdiction and activity state. |
 | `CropRate` | `crop_rates` | Crop and season rate, optional centre override, separate MSP and procurement rate, source and approval. |
 | `ProcurementSlot` | `procurement_slots` | Centre, crop and season slot date/time, capacity, count and status. |
-| `Booking` | `bookings` | Unique booking code/token; farmer, centre, crop and slot; quantity, procurement date, procurement status and cancellation details. |
+| `Booking` | `bookings` | Unique booking code/token; farmer, centre, crop, season and slot; quantity, procurement date, procurement status, cancellation details and immutable applicable-rate snapshot. |
 | `BookingStatusHistory` | `booking_status_history` | Booking status transitions, actor and change time. |
-| `WeighmentRecord` | `weighment_records` | Booking gross, tare and calculated net weights, unit and operator. |
-| `QualityAssessment` | `quality_assessments` | Booking moisture, grade, accepted/rejected quantities, reasons and operator. |
+| `WeighmentRecord` | `weighment_records` | Booking gross, tare and calculated net weights (kg and quintals), unit and operator. |
+| `QualityAssessment` | `quality_assessments` | Booking moisture, grade, accepted/rejected quantities, accepted/rejected status, remarks/reasons and operator. |
 | `ProcurementReceipt` | `procurement_receipts` | Unique receipt and booking, accepted quantity, applicable rate/source and calculated payable amount. |
-| `Payment` | `payments` | Booking amount, payment status/method, transaction reference and confirmation information. |
+| `Payment` | `payments` | Booking amount, status/method, accepted quantity, snapshot rate, gross/deductions/net amounts and manual/demo transaction history. |
+| `MarketPrice` | `market_prices` | Imported data.gov.in state, district, market, commodity, variety, grade, raw/normalized arrival date, source prices, source key and import timestamp. |
 | `Notification` | `notifications` | User notification content and in-app, email and SMS delivery states. |
 | `Complaint` | `complaints` | Unique support ticket, farmer, optional booking, category, status and response. |
 | `AuditLog` | `audit_logs` | Actor, action, entity and event metadata. |
@@ -40,6 +41,15 @@ strings, and centres may specify an IANA timezone for local scheduling.
 
 - `users.phone`, `procurement_centres.centreCode`, and `crops.cropCode` are
   unique. Optional user email is unique when present.
+- `market_prices.sourceKey` is unique. It is a SHA-256 key built from the
+  normalized source fields, including arrival date and all three source price
+  values. A later source row with changed prices is preserved as a distinct
+  historical record; imports do not delete existing rows.
+- Market price lookup indexes cover commodity/state/district/arrival date,
+  district/state/arrival date, state/arrival date, arrival date, and import
+  time. `arrivalDateRaw` retains the CSV date text alongside UTC `arrivalDate`.
+  CSV price units are not currently verified, so those values are stored
+  without a unit and are not compared arithmetically to procurement rates.
 - Booking code and token are unique. A partial unique index on
   `(farmer, crop, procurementDate)` applies to active procurement statuses,
   preventing a farmer from holding multiple active bookings for a crop on one

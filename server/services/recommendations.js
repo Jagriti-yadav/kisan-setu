@@ -136,11 +136,13 @@ export function filterEligibleCentres({ centres, cropId, rates, seasons, slots, 
     }
 
     const slot = availableSlots[0];
+    const applicableRate = centreRates.find((rate) => rateCoversSlot(rate, centre, slot, seasonsById.get(idOf(slot.season)), cropId, now));
     candidates.push({
       centre,
       slot,
       season: seasonsById.get(idOf(slot.season)),
       availableBookingPlaces: slot.capacity - slot.bookedCount,
+      applicableRate: applicableRate?.procurementRate ? String(applicableRate.procurementRate) : null,
     });
   }
 
@@ -258,7 +260,7 @@ export async function findRecommendationCandidates(cropId, now = new Date()) {
     'approval.status': 'approved',
     effectiveFrom: { $lte: now },
     $or: [{ effectiveTo: null }, { effectiveTo: { $gte: now } }],
-  }).select('crop season centre effectiveFrom effectiveTo approval isActive').lean();
+  }).select('crop season centre effectiveFrom effectiveTo approval isActive procurementRate').lean();
   if (!rates.length) {
     return { candidates: [], diagnostics: { rateCount: 0, activeCentres: 0, rateEligibleCentres: 0, matchingSlots: 0, centresMissingCoordinates: 0 }, reasonCode: 'NO_APPROVED_RATES' };
   }

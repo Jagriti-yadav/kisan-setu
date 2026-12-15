@@ -13,12 +13,14 @@ import { allocateTokenSequence, buildBookingToken } from '../models/TokenSequenc
 import { User } from '../models/User.js';
 import { formatDateKey } from '../utils/dates.js';
 import { isPositiveDecimal } from '../models/validators.js';
-import { PROCESSING_STATUSES } from '../services/queue.js';
+import { getPreArrivalEstimates, PROCESSING_STATUSES } from '../services/queue.js';
 
 const statusTransitions = {
   booked: ['in_queue', 'cancelled'],
   in_queue: ['called', 'cancelled'],
-  called: ['procured', 'cancelled'],
+  called: ['weighing', 'procured', 'cancelled'],
+  weighing: ['quality_check', 'cancelled'],
+  quality_check: ['procured', 'rejected', 'cancelled'],
 };
 
 const statusLabels = {
@@ -190,43 +192,79 @@ export async function listAvailableSlots(req, res) {
     crop: cropId,
     season: seasonId,
     date: dateFilter,
-    status: 'open',
+    status: { $in: ['open', 'full'] },
   })
     .sort({ date: 1, startTime: 1 })
     .limit(500)
     .lean();
 
-  const candidateSlots = slots.filter((slot) => (
-    slot.bookedCount < slot.capacity &&
-    dateIsWithin(slot.date, season.startDate, season.endDate) &&
-    !slotHasPassed(slot, centre)
-  ));
-  const lastDate = candidateSlots.at(-1)?.date;
-  const rates = lastDate ? await CropRate.find({
+  const eligibleSlots = slots.filter((slot) => dateIsWithin(slot.date, season.startDate, season.endDate));
+  const firstDate = eligibleSlots[0]?.date;
+  const lastDate = eligibleSlots.at(-1)?.date;
+  const rates = firstDate && lastDate ? await CropRate.find({
     crop: cropId,
     season: seasonId,
     isActive: true,
     'approval.status': 'approved',
     effectiveFrom: { $lte: lastDate },
     $and: [
-      { $or: [{ effectiveTo: null }, { effectiveTo: { $gte: candidateSlots[0].date } }] },
+      { $or: [{ effectiveTo: null }, { effectiveTo: { $gte: firstDate } }] },
       { $or: [{ centre: centreId }, { centre: null }] },
     ],
   }).select('effectiveFrom effectiveTo').lean() : [];
 
-  const availableSlots = candidateSlots
-    .filter((slot) => rates.some((rate) => (
-      dateIsWithin(slot.date, rate.effectiveFrom, rate.effectiveTo || slot.date)
+  const availableSlots = eligibleSlots
+    .filter((slot) => rates.some((rate) => dateIsWithin(
+      slot.date,
+      rate.effectiveFrom,
+      rate.effectiveTo || slot.date,
     )))
-    .map((slot) => ({
-      _id: slot._id,
-      date: slot.date,
-      startTime: slot.startTime,
-      endTime: slot.endTime,
-      remainingCapacity: slot.capacity - slot.bookedCount,
-    }));
+    .map((slot) => {
+      const remainingCapacity = Math.max(0, slot.capacity - slot.bookedCount);
+      const full = slot.status === 'full' || remainingCapacity === 0;
+      const expired = slotHasPassed(slot, centre);
+      const availability = full ? 'full' : expired ? 'expired' : 'available';
+      return {
+        _id: slot._id,
+        date: slot.date,
+        startTime: slot.startTime,
+        endTime: slot.endTime,
+        capacity: slot.capacity,
+        bookedCount: slot.bookedCount,
+        remainingCapacity,
+        availability,
+        canBook: availability === 'available',
+      };
+    });
+  const groupedSlots = new Map();
+  for (const slot of availableSlots) {
+    const key = formatDateKey(slot.date);
+    if (!groupedSlots.has(key)) groupedSlots.set(key, []);
+    groupedSlots.get(key).push(slot);
+  }
+  const availableDateKeys = [...groupedSlots.entries()]
+    .filter(([, dateSlots]) => dateSlots.some((slot) => slot.canBook))
+    .map(([key]) => key);
+  const dates = [...groupedSlots.entries()].map(([key, dateSlots]) => {
+    const availableCount = dateSlots.filter((slot) => slot.canBook).length;
+    const fullyBookedCount = dateSlots.filter((slot) => slot.availability === 'full').length;
+    const allExpired = dateSlots.every((slot) => slot.availability === 'expired');
+    const nextAvailableKey = availableDateKeys.find((availableKey) => availableKey > key);
+    return {
+      date: dateOnlyFromKey(key),
+      totalSlots: dateSlots.length,
+      availableSlots: availableCount,
+      fullyBookedSlots: fullyBookedCount,
+      remainingCapacity: dateSlots.reduce(
+        (total, slot) => total + (slot.canBook ? slot.remainingCapacity : 0),
+        0,
+      ),
+      overallAvailability: availableCount ? 'available' : allExpired ? 'expired' : 'full',
+      nextAvailableDate: nextAvailableKey ? dateOnlyFromKey(nextAvailableKey) : null,
+    };
+  });
 
-  return res.json({ slots: availableSlots });
+  return res.json({ slots: availableSlots, dates });
 }
 
 export async function createBooking(req, res) {
@@ -319,6 +357,14 @@ export async function createBooking(req, res) {
         crop: crop._id,
         season: season._id,
         slot: slot._id,
+        cropRateSnapshot: {
+          cropRate: rate._id,
+          procurementRate: rate.procurementRate,
+          msp: rate.msp,
+          effectiveFrom: rate.effectiveFrom,
+          effectiveTo: rate.effectiveTo,
+          officialSource: rate.officialSource,
+        },
         estimatedQuantity,
         bookingDate: new Date(),
         procurementDate: requestedDate,
@@ -349,7 +395,15 @@ export async function listMyBookings(req, res) {
   const bookings = await bookingQuery({ farmer: req.user._id })
     .sort({ procurementDate: -1, createdAt: -1 })
     .lean();
-  return res.json({ bookings });
+  const estimates = await getPreArrivalEstimates(bookings);
+  return res.json({
+    bookings: bookings.map((booking) => ({
+      ...booking,
+      ...(estimates.has(String(booking._id))
+        ? { estimatedQueue: estimates.get(String(booking._id)) }
+        : {}),
+    })),
+  });
 }
 
 export async function listBookings(req, res) {

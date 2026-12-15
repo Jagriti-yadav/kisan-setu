@@ -1,20 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Download, FileUp, Upload } from 'lucide-react';
 import api from '../services/api';
+import { useLanguage } from '../context/LanguageContext';
+import { translateApiMessage } from '../i18n/messages';
 
 const maxImportBytes = 2 * 1024 * 1024;
 const templateHeaders = [
   'Centre Name', 'Centre Code', 'Village', 'District', 'State', 'PIN Code', 'Address',
   'Contact Number', 'Latitude', 'Longitude', 'Status', 'Operating Hours Start', 'Operating Hours End',
 ];
-const outcomeLabels = {
-  ready: 'Ready to import',
-  duplicate: 'Duplicate skipped',
-  invalid: 'Invalid',
-  imported: 'Imported',
-  failed: 'Failed',
-};
-
 const emptyForm = {
   centreCode: '', name: '', village: '', district: '', state: '', pinCode: '',
   address: '', contactNumber: '', longitude: '', latitude: '', openingTime: '09:00',
@@ -57,6 +51,7 @@ function SummaryCard({ label, value }) {
 }
 
 export default function AdminCentresPage() {
+  const { language, translate } = useLanguage();
   const fileInputRef = useRef(null);
   const [centres, setCentres] = useState([]);
   const [form, setForm] = useState(emptyForm);
@@ -117,10 +112,9 @@ export default function AdminCentresPage() {
     setSaving(true);
     const body = { ...form, longitude: Number(form.longitude), latitude: Number(form.latitude) };
     try {
-      const { data } = editingId
-        ? await api.patch(`/api/v1/admin/centres/${editingId}`, body)
-        : await api.post('/api/v1/admin/centres', body);
-      setSuccess(data.message);
+      if (editingId) await api.patch(`/api/v1/admin/centres/${editingId}`, body);
+      else await api.post('/api/v1/admin/centres', body);
+      setSuccess('Centre changes saved.');
       cancelEdit();
       await loadCentres();
     } catch (requestError) {
@@ -131,12 +125,12 @@ export default function AdminCentresPage() {
   }
 
   async function deactivate(centre) {
-    if (!window.confirm(`Deactivate ${centre.name}?`)) return;
+    if (!window.confirm(translate('Deactivate {name}?').replace('{name}', centre.name))) return;
     setError('');
     setSuccess('');
     try {
-      const { data } = await api.delete(`/api/v1/admin/centres/${centre._id}`);
-      setSuccess(data.message);
+      await api.delete(`/api/v1/admin/centres/${centre._id}`);
+      setSuccess('Centre deactivated.');
       await loadCentres();
     } catch (requestError) {
       setError(requestError.response?.data?.message || 'Could not deactivate this centre.');
@@ -225,7 +219,7 @@ export default function AdminCentresPage() {
       });
       setImportSummary(data.summary);
       setPreview((current) => ({ ...current, rows: data.rows }));
-      setSuccess(data.message);
+      setSuccess('Centre import completed.');
       try {
         await loadCentres();
       } catch {
@@ -242,27 +236,27 @@ export default function AdminCentresPage() {
     <div>
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-3xl font-semibold tracking-tight text-forest">Manage Centres</h1>
-          <p className="mt-2 text-sm text-muted">Maintain centre locations, contact details and activity.</p>
+          <h1 className="text-3xl font-semibold tracking-tight text-forest">{translate('Manage Centres')}</h1>
+          <p className="mt-2 text-sm text-muted">{translate('Maintain centre locations, contact details and activity.')}</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <button type="button" onClick={downloadTemplate}
             className="inline-flex items-center gap-2 rounded-xl border border-emerald-700 px-4 py-2.5 text-sm font-semibold text-forest hover:bg-emerald-50">
-            <Download size={17} /> Download Sample Template
+            <Download size={17} /> {translate('Download Sample Template')}
           </button>
           <button type="button" onClick={openImport}
             className="inline-flex items-center gap-2 rounded-xl bg-forest px-4 py-2.5 text-sm font-semibold text-white hover:bg-leaf">
-            <FileUp size={17} /> Import Centres
+            <FileUp size={17} /> {translate('Import Centres')}
           </button>
         </div>
       </div>
       <section className="mt-6 rounded-2xl border border-stone-200 bg-white p-5 shadow-sm sm:p-6">
-        <h2 className="text-lg font-semibold text-forest">{editingId ? 'Edit centre' : 'Add a centre'}</h2>
-        <p className="mt-1 text-xs leading-5 text-muted">Location coordinates and operating hours are stored by the existing centre model.</p>
+        <h2 className="text-lg font-semibold text-forest">{translate(editingId ? 'Edit centre' : 'Add a centre')}</h2>
+        <p className="mt-1 text-xs leading-5 text-muted">{translate('Location coordinates and operating hours are stored by the existing centre model.')}</p>
         <form onSubmit={submit} className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {fields.map(([name, label]) => (
             <label key={name} className="text-sm font-medium text-ink">
-              {label}
+              {translate(label)}
               <input required name={name} value={form[name]} onChange={change}
                 type={['openingTime', 'closingTime'].includes(name) ? 'time' : 'text'}
                 maxLength={name === 'address' ? 200 : name === 'pinCode' ? 6 : undefined}
@@ -271,29 +265,33 @@ export default function AdminCentresPage() {
           ))}
           {editingId && <label className="flex items-center gap-3 text-sm font-medium text-ink">
             <input type="checkbox" name="isActive" checked={form.isActive} onChange={change} className="h-4 w-4 accent-emerald-700" />
-            Active centre
+            {translate('Active centre')}
           </label>}
-          {error && <p className="sm:col-span-2 lg:col-span-3 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800" role="alert">{error}</p>}
-          {success && <p className="sm:col-span-2 lg:col-span-3 rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800" role="status">{success}</p>}
+          {error && <p className="sm:col-span-2 lg:col-span-3 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800" role="alert">
+            {translateApiMessage(error, language, translate('Could not complete the request.'))}
+          </p>}
+          {success && <p className="sm:col-span-2 lg:col-span-3 rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800" role="status">
+            {translateApiMessage(success, language, translate('Centre changes saved.'))}
+          </p>}
           <div className="flex gap-2 sm:col-span-2 lg:col-span-3">
             <button disabled={saving} className="rounded-xl bg-forest px-5 py-3 text-sm font-semibold text-white hover:bg-leaf disabled:opacity-70">
-              {saving ? 'Saving…' : editingId ? 'Save changes' : 'Add centre'}
+              {translate(saving ? 'Saving…' : editingId ? 'Save changes' : 'Add centre')}
             </button>
-            {editingId && <button type="button" onClick={cancelEdit} className="rounded-xl border border-stone-300 px-5 py-3 text-sm font-semibold text-ink">Cancel</button>}
+            {editingId && <button type="button" onClick={cancelEdit} className="rounded-xl border border-stone-300 px-5 py-3 text-sm font-semibold text-ink">{translate('Cancel')}</button>}
           </div>
         </form>
       </section>
       <section className="mt-6 rounded-2xl border border-stone-200 bg-white p-5 shadow-sm sm:p-6">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <h2 className="text-lg font-semibold text-forest">All centres ({visibleCentres.length})</h2>
-          <input aria-label="Search centres" placeholder="Search centres…" value={search} onChange={(event) => setSearch(event.target.value)}
+          <h2 className="text-lg font-semibold text-forest">{translate('All centres ({count})').replace('{count}', visibleCentres.length)}</h2>
+          <input aria-label={translate('Search centres')} placeholder={translate('Search centres…')} value={search} onChange={(event) => setSearch(event.target.value)}
             className="rounded-xl border border-stone-300 px-4 py-2.5 text-sm outline-none focus:border-leaf" />
         </div>
-        {loading ? <p className="mt-5 text-sm text-muted" role="status">Loading centres…</p> : (
+        {loading ? <p className="mt-5 text-sm text-muted" role="status">{translate('Loading centres…')}</p> : (
           <div className="mt-4 overflow-x-auto">
             <table className="w-full min-w-[760px] text-left text-sm">
               <thead className="border-b border-stone-200 text-xs uppercase tracking-wide text-muted">
-                <tr>{['Centre', 'Code', 'Village / District', 'Contact', 'Status', 'Actions'].map((head) => <th key={head} className="px-3 py-3">{head}</th>)}</tr>
+                <tr>{['Centre', 'Code', 'Village / District', 'Contact', 'Status', 'Actions'].map((head) => <th key={head} className="px-3 py-3">{translate(head)}</th>)}</tr>
               </thead>
               <tbody className="divide-y divide-stone-100">
                 {visibleCentres.map((centre) => <tr key={centre._id}>
@@ -301,13 +299,13 @@ export default function AdminCentresPage() {
                   <td className="px-3 py-4">{centre.centreCode}</td>
                   <td className="px-3 py-4">{centre.address?.village} / {centre.district}</td>
                   <td className="px-3 py-4">{centre.contactNumber}</td>
-                  <td className="px-3 py-4"><span className={centre.isActive ? 'text-emerald-700' : 'text-stone-500'}>{centre.isActive ? 'Active' : 'Inactive'}</span></td>
+                  <td className="px-3 py-4"><span className={centre.isActive ? 'text-emerald-700' : 'text-stone-500'}>{translate(centre.isActive ? 'Active' : 'Inactive')}</span></td>
                   <td className="whitespace-nowrap px-3 py-4">
-                    <button type="button" onClick={() => edit(centre)} className="font-semibold text-leaf hover:underline">Edit</button>
-                    {centre.isActive && <button type="button" onClick={() => deactivate(centre)} className="ml-3 font-semibold text-red-700 hover:underline">Deactivate</button>}
+                    <button type="button" onClick={() => edit(centre)} className="font-semibold text-leaf hover:underline">{translate('Edit')}</button>
+                    {centre.isActive && <button type="button" onClick={() => deactivate(centre)} className="ml-3 font-semibold text-red-700 hover:underline">{translate('Deactivate')}</button>}
                   </td>
                 </tr>)}
-                {!visibleCentres.length && <tr><td colSpan="6" className="px-3 py-8 text-center text-muted">No centres found.</td></tr>}
+                {!visibleCentres.length && <tr><td colSpan="6" className="px-3 py-8 text-center text-muted">{translate('No centres found.')}</td></tr>}
               </tbody>
             </table>
           </div>
@@ -319,43 +317,45 @@ export default function AdminCentresPage() {
             className="max-h-[92vh] w-full max-w-5xl overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl sm:p-7">
             <div className="flex items-start justify-between gap-4">
               <div>
-                <h2 id="centre-import-title" className="text-2xl font-semibold text-forest">Import Centres</h2>
-                <p className="mt-1 text-sm leading-6 text-muted">Upload a CSV or XLSX file, review every row, then import valid records.</p>
-                <p className="mt-1 text-xs text-muted">Maximum 2 MB and 500 records. Operating-hour columns are included because they are required by the centre model.</p>
+                <h2 id="centre-import-title" className="text-2xl font-semibold text-forest">{translate('Import Centres')}</h2>
+                <p className="mt-1 text-sm leading-6 text-muted">{translate('Upload a CSV or XLSX file, review every row, then import valid records.')}</p>
+                <p className="mt-1 text-xs text-muted">{translate('Maximum 2 MB and 500 records. Operating-hour columns are included because they are required by the centre model.')}</p>
               </div>
               <button type="button" onClick={closeImport} disabled={importLoading}
-                className="rounded-lg px-3 py-2 text-sm font-semibold text-muted hover:bg-stone-100 disabled:opacity-50">Close</button>
+                className="rounded-lg px-3 py-2 text-sm font-semibold text-muted hover:bg-stone-100 disabled:opacity-50">{translate('Close')}</button>
             </div>
 
             <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-end">
               <label className="flex-1 text-sm font-medium text-ink">
-                CSV or XLSX file
+                {translate('CSV or XLSX file')}
                 <input ref={fileInputRef} type="file" accept=".csv,.xlsx" onChange={selectImportFile}
                   disabled={importLoading}
                   className="mt-2 block w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-emerald-50 file:px-3 file:py-2 file:font-semibold file:text-forest" />
               </label>
               {importLoading && <p className="text-sm font-medium text-leaf" role="status">
-                {importSummary ? 'Importing records…' : preview ? 'Importing records…' : 'Reading and validating file…'}
+                {translate(importSummary ? 'Importing records…' : preview ? 'Importing records…' : 'Reading and validating file…')}
               </p>}
             </div>
-            {importFile && <p className="mt-2 text-xs text-muted">Selected: {importFile.name}</p>}
-            {importError && <p className="mt-4 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800" role="alert">{importError}</p>}
+            {importFile && <p className="mt-2 text-xs text-muted">{translate('Selected:')} {importFile.name}</p>}
+            {importError && <p className="mt-4 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800" role="alert">
+              {translateApiMessage(importError, language, translate('Could not complete the request.'))}
+            </p>}
 
             {preview && !importSummary && (
               <div className="mt-5 grid gap-3 sm:grid-cols-4">
-                <SummaryCard label="Total Records" value={preview.summary.totalRecords} />
-                <SummaryCard label="Ready to Import" value={preview.summary.readyToImport} />
-                <SummaryCard label="Duplicate Records Skipped" value={preview.summary.duplicateRecordsSkipped} />
-                <SummaryCard label="Invalid Records" value={preview.summary.invalidRecords} />
+                <SummaryCard label={translate('Total Records')} value={preview.summary.totalRecords} />
+                <SummaryCard label={translate('Ready to Import')} value={preview.summary.readyToImport} />
+                <SummaryCard label={translate('Duplicate Records Skipped')} value={preview.summary.duplicateRecordsSkipped} />
+                <SummaryCard label={translate('Invalid Records')} value={preview.summary.invalidRecords} />
               </div>
             )}
             {importSummary && (
               <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-                <SummaryCard label="Total Records" value={importSummary.totalRecords} />
-                <SummaryCard label="Successfully Imported" value={importSummary.successfullyImported} />
-                <SummaryCard label="Duplicate Records Skipped" value={importSummary.duplicateRecordsSkipped} />
-                <SummaryCard label="Invalid Records" value={importSummary.invalidRecords} />
-                <SummaryCard label="Failed Records" value={importSummary.failedRecords} />
+                <SummaryCard label={translate('Total Records')} value={importSummary.totalRecords} />
+                <SummaryCard label={translate('Successfully Imported')} value={importSummary.successfullyImported} />
+                <SummaryCard label={translate('Duplicate Records Skipped')} value={importSummary.duplicateRecordsSkipped} />
+                <SummaryCard label={translate('Invalid Records')} value={importSummary.invalidRecords} />
+                <SummaryCard label={translate('Failed Records')} value={importSummary.failedRecords} />
               </div>
             )}
             {preview?.rows?.length > 0 && (
@@ -363,7 +363,7 @@ export default function AdminCentresPage() {
                 <table className="w-full min-w-[900px] text-left text-sm">
                   <thead className="bg-stone-50 text-xs uppercase tracking-wide text-muted">
                     <tr>{['Row', 'Centre Name', 'Centre Code', 'Village / District', 'State', 'PIN', 'Status', 'Result / Reason'].map((head) => (
-                      <th key={head} className="px-3 py-3">{head}</th>
+                      <th key={head} className="px-3 py-3">{translate(head)}</th>
                     ))}</tr>
                   </thead>
                   <tbody className="divide-y divide-stone-100">
@@ -379,10 +379,10 @@ export default function AdminCentresPage() {
                           <span className={row.outcome === 'ready' || row.outcome === 'imported'
                             ? 'font-medium text-emerald-700'
                             : row.outcome === 'duplicate' ? 'font-medium text-amber-700' : 'font-medium text-red-700'}>
-                            {outcomeLabels[row.outcome] || row.outcome}
+                            {translate(({ ready: 'Ready to import', duplicate: 'Duplicate skipped', invalid: 'Invalid', imported: 'Imported', failed: 'Failed' })[row.outcome] || row.outcome)}
                           </span>
                         </td>
-                        <td className="max-w-sm px-3 py-3 text-muted">{row.reason || 'All checks passed'}</td>
+                        <td className="max-w-sm px-3 py-3 text-muted">{translateApiMessage(row.reason, language, translate('All checks passed'))}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -392,12 +392,12 @@ export default function AdminCentresPage() {
 
             <div className="mt-6 flex flex-wrap justify-end gap-2">
               <button type="button" onClick={closeImport} disabled={importLoading}
-                className="rounded-xl border border-stone-300 px-5 py-3 text-sm font-semibold text-ink disabled:opacity-50">Cancel</button>
+                className="rounded-xl border border-stone-300 px-5 py-3 text-sm font-semibold text-ink disabled:opacity-50">{translate('Cancel')}</button>
               {preview && !importSummary && (
                 <button type="button" onClick={importPreviewedFile}
                   disabled={importLoading || preview.summary.readyToImport === 0}
                   className="inline-flex items-center gap-2 rounded-xl bg-forest px-5 py-3 text-sm font-semibold text-white hover:bg-leaf disabled:cursor-not-allowed disabled:opacity-60">
-                  <Upload size={17} /> {importLoading ? 'Importing…' : `Import ${preview.summary.readyToImport} Valid Records`}
+                  <Upload size={17} /> {importLoading ? translate('Importing…') : translate('Import {count} Valid Records').replace('{count}', preview.summary.readyToImport)}
                 </button>
               )}
             </div>

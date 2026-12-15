@@ -113,6 +113,7 @@ export async function recommendCentres(req, res) {
         },
       },
       cropAvailable: recommendation.cropAvailable,
+      applicableCropRate: recommendation.applicableRate?.$numberDecimal || recommendation.applicableRate || null,
       score: recommendation.score,
       scoreBreakdown: recommendation.scoreBreakdown,
       reasons: buildRecommendationReasons(recommendation, ranked),

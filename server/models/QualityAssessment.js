@@ -19,6 +19,8 @@ const qualityAssessmentSchema = new Schema(
       validate: nonNegativeDecimal('Rejected quantity cannot be negative'),
     }),
     rejectionReasons: { type: [String], default: [] },
+    assessmentStatus: { type: String, enum: ['accepted', 'rejected'], required: true, default: 'accepted' },
+    remarks: { type: String, trim: true, maxlength: 1000, default: '' },
     operator: { type: Schema.Types.ObjectId, ref: 'User', required: true },
     assessedAt: { type: Date, required: true, default: () => new Date() },
   },

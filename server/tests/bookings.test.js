@@ -235,7 +235,7 @@ describe('slot booking API', { concurrency: 1, timeout: 90000 }, () => {
     await disconnectDatabase();
   });
 
-  it('lists only available slots for an active centre, crop, season and applicable rate', async () => {
+  it('summarizes available and full slots for an active centre, crop, season and rate', async () => {
     assert.equal((await request('/api/v1/bookings/available-slots')).status, 401);
     assert.equal((await request('/api/v1/bookings/mine')).status, 401);
     const response = await request('/api/v1/bookings/available-slots', {
@@ -249,9 +249,33 @@ describe('slot booking API', { concurrency: 1, timeout: 90000 }, () => {
     assert.equal(response.status, 200);
     assert.ok(response.data.slots.some((slot) => String(slot._id) === String(mainSlot._id)));
     assert.ok(!response.data.slots.some((slot) => String(slot._id) === String(closedSlot._id)));
-    assert.ok(!response.data.slots.some((slot) => String(slot._id) === String(fullSlot._id)));
+    const listedFullSlot = response.data.slots.find((slot) => String(slot._id) === String(fullSlot._id));
+    assert.equal(listedFullSlot.availability, 'full');
+    assert.equal(listedFullSlot.canBook, false);
     assert.ok(!response.data.slots.some((slot) => String(slot._id) === String(pastSlot._id)));
     assert.equal(response.data.slots[0].remainingCapacity, 3);
+    const mainDateAvailability = response.data.dates.find(
+      (day) => dateString(day.date) === dateString(mainSlot.date),
+    );
+    assert.deepEqual({
+      totalSlots: mainDateAvailability.totalSlots,
+      availableSlots: mainDateAvailability.availableSlots,
+      fullyBookedSlots: mainDateAvailability.fullyBookedSlots,
+      remainingCapacity: mainDateAvailability.remainingCapacity,
+      overallAvailability: mainDateAvailability.overallAvailability,
+    }, {
+      totalSlots: 2,
+      availableSlots: 2,
+      fullyBookedSlots: 0,
+      remainingCapacity: 5,
+      overallAvailability: 'available',
+    });
+    const fullDateAvailability = response.data.dates.find(
+      (day) => dateString(day.date) === dateString(fullSlot.date),
+    );
+    assert.equal(fullDateAvailability.fullyBookedSlots, 1);
+    assert.equal(fullDateAvailability.remainingCapacity, 0);
+    assert.equal(fullDateAvailability.overallAvailability, 'full');
     const availableDateKeys = new Set(response.data.slots.map((slot) => dateString(slot.date)));
     assert.ok(availableDateKeys.size >= 2, 'multiple future dates should be returned');
     const sameDateTimes = response.data.slots
@@ -345,6 +369,33 @@ describe('slot booking API', { concurrency: 1, timeout: 90000 }, () => {
     assert.notEqual(second.data.booking.token, first.data.booking.token);
     created.bookings.push(second.data.booking._id);
 
+    const firstEstimate = await request(`/api/v1/bookings/${first.data.booking._id}/queue-status`, {
+      token: farmerOneToken,
+    });
+    const secondEstimate = await request(`/api/v1/bookings/${second.data.booking._id}/queue-status`, {
+      token: farmerTwoToken,
+    });
+    assert.equal(firstEstimate.data.queue.state, 'not_arrived');
+    assert.equal(firstEstimate.data.queue.queuePosition, null);
+    assert.equal(firstEstimate.data.queue.estimated.estimatedBookingsAhead, 0);
+    assert.equal(firstEstimate.data.queue.estimated.estimatedServiceWindow, '10:00–10:30');
+    assert.equal(secondEstimate.data.queue.estimated.estimatedBookingsAhead, 1);
+    assert.equal(secondEstimate.data.queue.estimated.estimatedServiceWindow, '10:30–11:00');
+    const farmerBookings = await request('/api/v1/bookings/mine', { token: farmerOneToken });
+    assert.equal(farmerBookings.data.bookings[0].estimatedQueue.estimatedBookingsAhead, 0);
+    const refreshedAvailability = await request('/api/v1/bookings/available-slots', {
+      token: farmerOneToken,
+      params: {
+        centreId: String(centreOne._id),
+        cropId: String(crop._id),
+        seasonId: String(season._id),
+      },
+    });
+    const refreshedMainSlot = refreshedAvailability.data.slots.find(
+      (slot) => String(slot._id) === String(mainSlot._id),
+    );
+    assert.equal(refreshedMainSlot.remainingCapacity, 1);
+
     const duplicate = await request('/api/v1/bookings', {
       method: 'POST',
       token: farmerOneToken,
@@ -393,7 +444,15 @@ describe('slot booking API', { concurrency: 1, timeout: 90000 }, () => {
     const mine = await request('/api/v1/bookings/mine', { token: farmerOneToken });
     assert.equal(mine.status, 200);
     assert.ok(mine.data.bookings.every((booking) => String(booking.farmer._id) === String(farmerOne._id)));
+    const ownDetails = await request(`/api/v1/bookings/${firstBooking._id}`, { token: farmerOneToken });
+    assert.equal(ownDetails.status, 200);
+    assert.equal(String(ownDetails.data.booking._id), String(firstBooking._id));
+    const ownJourney = await request(`/api/v1/procurement/journey/${firstBooking._id}`, { token: farmerOneToken });
+    assert.equal(ownJourney.status, 200, JSON.stringify(ownJourney.data));
+    assert.equal(String(ownJourney.data.booking._id), String(firstBooking._id));
     assert.equal((await request(`/api/v1/bookings/${otherBookingId}`, { token: farmerOneToken })).status, 404);
+    assert.equal((await request(`/api/v1/procurement/journey/${otherBookingId}`, { token: farmerOneToken })).status, 404);
+    assert.equal((await request('/api/v1/bookings/not-an-object-id', { token: farmerOneToken })).status, 400);
     assert.equal((await request('/api/v1/bookings', { token: farmerOneToken })).status, 403);
 
     const adminList = await request('/api/v1/bookings', { token: adminToken });
@@ -423,6 +482,38 @@ describe('slot booking API', { concurrency: 1, timeout: 90000 }, () => {
     const operatorList = await request('/api/v1/bookings', { token: operatorToken });
     assert.equal(operatorList.status, 200);
     assert.ok(operatorList.data.bookings.every((booking) => String(booking.centre._id) === String(centreOne._id)));
+    const futureConfirmedBooking = operatorList.data.bookings.find(
+      (booking) => String(booking._id) === String(created.bookings[1]),
+    );
+    assert.ok(futureConfirmedBooking, 'upcoming confirmed bookings at an assigned centre should be listed');
+    assert.equal(futureConfirmedBooking.status, 'booked');
+    assert.equal(dateString(futureConfirmedBooking.procurementDate), dateString(mainSlot.date));
+    const filteredUpcoming = await request('/api/v1/bookings', {
+      token: operatorToken,
+      params: { date: dateString(mainSlot.date), status: 'booked' },
+    });
+    const expectedUpcomingIds = [firstBooking._id, created.bookings[1]].map(String).sort();
+    assert.deepEqual(
+      filteredUpcoming.data.bookings.map((booking) => String(booking._id)).sort(),
+      expectedUpcomingIds,
+      'date and status filters should combine without excluding upcoming confirmed bookings',
+    );
+    const invalidStatus = await request('/api/v1/bookings', {
+      token: operatorToken,
+      params: { status: 'unknown' },
+    });
+    assert.equal(invalidStatus.status, 400);
+    const operatorQueue = await request('/api/v1/queue/operator', { token: operatorToken });
+    assert.equal(operatorQueue.status, 200);
+    const todayQueueTokens = operatorQueue.data.queues
+      .flatMap((centreQueues) => centreQueues.queues)
+      .flatMap((queue) => [
+        ...queue.waitingBookings,
+        ...queue.processingBookings,
+        ...queue.completedBookings,
+      ])
+      .map((booking) => booking.token);
+    assert.ok(!todayQueueTokens.includes(futureConfirmedBooking.token), 'future bookings must not appear in today’s queue');
     assert.equal((await request(`/api/v1/bookings/${otherBookingId}`, { token: operatorToken })).status, 404);
     assert.equal((await request(`/api/v1/bookings/${otherBookingId}/status`, {
       method: 'PATCH',

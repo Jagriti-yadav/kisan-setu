@@ -12,6 +12,7 @@ import farmerDataRoutes from './routes/farmerData.routes.js';
 import healthRoutes from './routes/health.routes.js';
 import bookingRoutes from './routes/booking.routes.js';
 import queueRoutes from './routes/queue.routes.js';
+import procurementRoutes from './routes/procurement.routes.js';
 
 export function createApp() {
   const app = express();
@@ -53,6 +54,7 @@ export function createApp() {
   app.use('/api/v1/farmer', farmerDataRoutes);
   app.use('/api/v1/bookings', bookingRoutes);
   app.use('/api/v1/queue', queueRoutes);
+  app.use('/api/v1/procurement', procurementRoutes);
   app.use(notFound);
   app.use(errorHandler);
 

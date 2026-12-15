@@ -269,6 +269,8 @@ describe('queue API', { concurrency: 1, timeout: 90000 }, () => {
     assert.equal(notArrived.data.queue.state, 'not_arrived');
     assert.equal(notArrived.data.queue.queuePosition, null);
     assert.match(notArrived.data.queue.message, /after the operator marks you as Arrived/);
+    assert.equal(notArrived.data.queue.estimated.estimatedBookingsAhead, 3);
+    assert.equal(notArrived.data.queue.estimated.estimatedServiceWindow, '11:00–11:20');
   });
 
   it('uses the configurable default and enforces farmer and operator centre scope', async () => {

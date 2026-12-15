@@ -21,7 +21,9 @@
     "test:bookings": "node --test tests/bookings.test.js",
     "test:queue": "node --test tests/queue.test.js",
     "test:recommendations": "node --test tests/recommendations.test.js",
-    "test:farmer": "node --test tests/farmer.test.js"
+    "test:farmer": "node --test tests/farmer.test.js",
+    "test:procurement": "node --test tests/procurement.test.js",
+    "test:market-prices": "node --test tests/marketPrices.test.js"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",

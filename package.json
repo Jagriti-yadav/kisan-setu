@@ -18,6 +18,8 @@
     "test:bookings": "npm run test:bookings --prefix server",
     "test:queue": "npm run test:queue --prefix server",
     "test:recommendations": "npm run test:recommendations --prefix server",
+    "test:procurement": "npm run test:procurement --prefix server",
+    "test:market-prices": "npm run test:market-prices --prefix server",
     "test:client": "npm run test --prefix client",
     "build:client": "npm run build --prefix client",
     "lint:client": "npm run lint --prefix client"

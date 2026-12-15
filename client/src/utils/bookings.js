@@ -34,20 +34,25 @@ export function dateKey(value) {
   return value ? new Date(value).toISOString().slice(0, 10) : '';
 }
 
-export function formatBookingDate(value) {
+export function formatBookingDate(value, locale = 'en-IN') {
   return value
-    ? new Date(value).toLocaleDateString('en-IN', { timeZone: 'UTC', dateStyle: 'medium' })
+    ? new Date(value).toLocaleDateString(locale, { timeZone: 'UTC', dateStyle: 'medium' })
     : '—';
 }
 
-export function formatWaitTime(minutes) {
+export function formatWaitTime(minutes, units = {
+  minute: 'minute',
+  minutes: 'minutes',
+  hour: 'hour',
+  hours: 'hours',
+}) {
   if (minutes == null) return '—';
   const totalMinutes = Math.max(0, Math.round(minutes));
   const hours = Math.floor(totalMinutes / 60);
   const remainingMinutes = totalMinutes % 60;
-  if (!hours) return `${totalMinutes} ${totalMinutes === 1 ? 'minute' : 'minutes'}`;
-  if (!remainingMinutes) return `${hours} ${hours === 1 ? 'hour' : 'hours'}`;
-  return `${hours} ${hours === 1 ? 'hour' : 'hours'} ${remainingMinutes} ${remainingMinutes === 1 ? 'minute' : 'minutes'}`;
+  if (!hours) return `${totalMinutes} ${totalMinutes === 1 ? units.minute : units.minutes}`;
+  if (!remainingMinutes) return `${hours} ${hours === 1 ? units.hour : units.hours}`;
+  return `${hours} ${hours === 1 ? units.hour : units.hours} ${remainingMinutes} ${remainingMinutes === 1 ? units.minute : units.minutes}`;
 }
 
 export function bookingPrefill(searchParams) {

@@ -1,6 +1,6 @@
 import mongoose from 'mongoose';
 import { CROP_UNITS } from './constants.js';
-import { compareDecimal, subtractDecimal } from '../utils/decimal.js';
+import { compareDecimal, divideDecimal, subtractDecimal } from '../utils/decimal.js';
 import { decimal128, nonNegativeDecimal, positiveDecimal } from './validators.js';
 
 const { Schema } = mongoose;
@@ -19,6 +19,9 @@ const weighmentRecordSchema = new Schema(
     netWeight: decimal128({
       required: true,
       validate: positiveDecimal('Net weight must be greater than zero'),
+    }),
+    netWeightQuintals: decimal128({
+      validate: positiveDecimal('Net weight in quintals must be greater than zero'),
     }),
     unit: { type: String, required: true, enum: CROP_UNITS, default: 'quintal' },
     operator: { type: Schema.Types.ObjectId, ref: 'User', required: true },
@@ -46,6 +49,11 @@ weighmentRecordSchema.pre('validate', function calculateNetWeight() {
     return;
   }
   this.netWeight = net;
+  try {
+    this.netWeightQuintals = divideDecimal(net, '100');
+  } catch (error) {
+    this.invalidate('netWeight', error.message);
+  }
 });
 
 weighmentRecordSchema.index({ booking: 1, weighedAt: 1 }, { name: 'weighments_booking' });

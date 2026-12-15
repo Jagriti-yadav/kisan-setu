@@ -4,6 +4,7 @@ import { OperatorAssignment } from '../models/OperatorAssignment.js';
 import { ProcurementCentre } from '../models/ProcurementCentre.js';
 import {
   PROCESSING_STATUSES,
+  buildPreArrivalEstimate,
   calculateQueueForBookings,
   getCentreDailyQueues,
   todayForCentre,
@@ -51,7 +52,7 @@ export async function getBookingQueueStatus(req, res) {
     slot: booking.slot._id,
     procurementDate: booking.procurementDate,
   })
-    .select('_id token bookingDate status')
+    .select('_id centre slot procurementDate token bookingDate status')
     .lean();
   const metrics = await calculateQueueForBookings(queueBookings, booking.centre._id);
   const queueRecord = metrics.queueRecords.find((record) => record.bookingId === String(booking._id));
@@ -83,6 +84,9 @@ export async function getBookingQueueStatus(req, res) {
       farmersAhead: queueRecord?.farmersAhead ?? null,
       estimatedWaitingMinutes: queueRecord?.estimatedWaitingMinutes ?? null,
       estimateSource: queueRecord?.estimateSource ?? metrics.processingTime.source,
+      estimated: booking.status === 'booked'
+        ? buildPreArrivalEstimate(booking, queueBookings, metrics.processingTime)
+        : null,
       processingTimeEstimate: metrics.processingTime,
       waitingCount: metrics.waitingCount,
       processingCount: metrics.processingCount,

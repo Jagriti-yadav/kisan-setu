@@ -24,7 +24,16 @@ const bookingSchema = new Schema(
     farmer: { type: Schema.Types.ObjectId, ref: 'User', required: true },
     centre: { type: Schema.Types.ObjectId, ref: 'ProcurementCentre', required: true },
     crop: { type: Schema.Types.ObjectId, ref: 'Crop', required: true },
+    season: { type: Schema.Types.ObjectId, ref: 'ProcurementSeason' },
     slot: { type: Schema.Types.ObjectId, ref: 'ProcurementSlot', required: true },
+    cropRateSnapshot: {
+      cropRate: { type: Schema.Types.ObjectId, ref: 'CropRate' },
+      procurementRate: decimal128(),
+      msp: decimal128(),
+      effectiveFrom: { type: Date },
+      effectiveTo: { type: Date },
+      officialSource: { type: String, trim: true, maxlength: 240 },
+    },
     estimatedQuantity: decimal128({
       required: true,
       validate: positiveDecimal('Estimated quantity must be greater than zero'),

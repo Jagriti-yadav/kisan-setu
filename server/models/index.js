@@ -18,6 +18,7 @@ import { SystemConfig } from './SystemConfig.js';
 import { TokenSequence } from './TokenSequence.js';
 import { User } from './User.js';
 import { WeighmentRecord } from './WeighmentRecord.js';
+import { MarketPrice } from './MarketPrice.js';
 
 export {
   AuditLog,
@@ -40,6 +41,7 @@ export {
   TokenSequence,
   User,
   WeighmentRecord,
+  MarketPrice,
 };
 
 export const registeredModels = [
@@ -63,4 +65,5 @@ export const registeredModels = [
   SystemConfig,
   RefreshToken,
   TokenSequence,
+  MarketPrice,
 ];
