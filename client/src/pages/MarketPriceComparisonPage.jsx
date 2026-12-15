@@ -3,6 +3,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { translateApiMessage } from '../i18n/messages';
 import api from '../services/api';
 import { formatBookingDate } from '../utils/bookings';
+import { localizedName } from '../utils/localizedNames';
 
 const districts = ['Meerut', 'Muzaffarnagar', 'Baghpat', 'Ghaziabad', 'Hapur'];
 
@@ -80,7 +81,7 @@ export default function MarketPriceComparisonPage() {
         <label className="text-sm font-medium text-ink">{copy.crop}
           <select required value={cropId} onChange={(event) => setCropId(event.target.value)} className="mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-2.5">
             <option value="">{copy.selectCrop}</option>
-            {crops.map((crop) => <option key={crop._id} value={crop._id}>{crop.name}</option>)}
+            {crops.map((crop) => <option key={crop._id} value={crop._id}>{localizedName(crop, language)}</option>)}
           </select>
         </label>
         <label className="text-sm font-medium text-ink">{copy.district}
@@ -113,7 +114,7 @@ export default function MarketPriceComparisonPage() {
         <section className="mt-5 rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
           <div className="flex flex-wrap justify-between gap-3">
             <div>
-              <h2 className="font-semibold text-forest">{result.crop.name} {copy.mandiRecords}</h2>
+              <h2 className="font-semibold text-forest">{localizedName(result.crop, language)} {copy.mandiRecords}</h2>
               <p className="mt-1 text-sm text-muted">
                 {copy.districts} {result.districts.join(', ')} · {copy.source} {result.source}
               </p>

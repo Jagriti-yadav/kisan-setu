@@ -70,6 +70,7 @@ async function createCentre(suffix, isActive = true) {
   const centre = await ProcurementCentre.create({
     centreCode: `${suffix}${stamp}`.slice(0, 12),
     name: `Booking Test Centre ${suffix}`,
+    nameHi: `बुकिंग परीक्षण केंद्र ${suffix}`,
     address: { line1: 'Test Road', village: 'Test Village', pinCode: '226001' },
     district: 'Lucknow',
     state: 'Uttar Pradesh',
@@ -144,6 +145,7 @@ describe('slot booking API', { concurrency: 1, timeout: 90000 }, () => {
     crop = await Crop.create({
       cropCode: `C${stamp}`.slice(0, 12),
       name: 'Booking Test Wheat',
+      nameHi: 'बुकिंग परीक्षण गेहूं',
       category: 'Cereal',
     });
     inactiveCrop = await Crop.create({
@@ -357,6 +359,8 @@ describe('slot booking API', { concurrency: 1, timeout: 90000 }, () => {
     assert.match(first.data.booking.token, /^KSN-/);
     assert.notEqual(first.data.booking.token, 'FRONTEND-TOKEN');
     assert.equal(first.data.booking.status, 'booked');
+    assert.equal(first.data.booking.centre.nameHi, 'बुकिंग परीक्षण केंद्र A');
+    assert.equal(first.data.booking.crop.nameHi, 'बुकिंग परीक्षण गेहूं');
     assert.equal(first.data.booking.slot.season.name, season.name);
     created.bookings.push(first.data.booking._id);
 

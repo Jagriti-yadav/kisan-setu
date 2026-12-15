@@ -4,7 +4,7 @@ import { ProcurementCentre } from '../models/ProcurementCentre.js';
 
 export async function listAvailableCentres(req, res) {
   const centres = await ProcurementCentre.find({ isActive: true })
-    .select('name centreCode address.line1 address.village address.pinCode district state contactNumber')
+    .select('name nameHi centreCode address.line1 address.village address.pinCode district state contactNumber')
     .sort({ name: 1 })
     .lean();
   return res.json({ centres });
@@ -12,7 +12,7 @@ export async function listAvailableCentres(req, res) {
 
 export async function listAvailableCrops(req, res) {
   const crops = await Crop.find({ isActive: true })
-    .select('name cropCode category unit description')
+    .select('name nameHi cropCode category unit description')
     .sort({ name: 1 })
     .lean();
   return res.json({ crops });
@@ -28,8 +28,8 @@ export async function listCurrentCropRates(req, res) {
     $or: [{ effectiveTo: null }, { effectiveTo: { $gte: today } }],
   })
     .select('crop season centre procurementRate msp effectiveFrom effectiveTo')
-    .populate({ path: 'crop', select: 'name cropCode category', match: { isActive: true } })
-    .populate({ path: 'centre', select: 'name' })
+    .populate({ path: 'crop', select: 'name nameHi cropCode category', match: { isActive: true } })
+    .populate({ path: 'centre', select: 'name nameHi' })
     .populate({
       path: 'season',
       select: 'name startDate endDate',

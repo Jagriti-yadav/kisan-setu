@@ -10,9 +10,9 @@ if (process.env.NODE_ENV === 'production') {
 }
 
 const sampleCrops = [
-  { cropCode: 'WHEAT', name: 'Wheat', category: 'Cereal', unit: 'quintal' },
-  { cropCode: 'RICE', name: 'Rice', category: 'Cereal', unit: 'quintal' },
-  { cropCode: 'MUSTARD', name: 'Mustard', category: 'Oilseed', unit: 'quintal' },
+  { cropCode: 'WHEAT', name: 'Wheat', nameHi: 'गेहूं', category: 'Cereal', unit: 'quintal' },
+  { cropCode: 'RICE', name: 'Rice', nameHi: 'चावल', category: 'Cereal', unit: 'quintal' },
+  { cropCode: 'MUSTARD', name: 'Mustard', nameHi: 'सरसों', category: 'Oilseed', unit: 'quintal' },
 ];
 const sampleSeasons = [
   {

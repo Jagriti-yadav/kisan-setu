@@ -95,8 +95,8 @@ function dateIsWithin(date, start, end) {
 function populateBooking(query) {
   return query
     .populate('farmer', 'name phone')
-    .populate('centre', 'name centreCode district state')
-    .populate('crop', 'name cropCode unit')
+    .populate('centre', 'name nameHi centreCode district state')
+    .populate('crop', 'name nameHi cropCode unit')
     .populate({
       path: 'slot',
       select: 'date startTime endTime season',
@@ -439,7 +439,7 @@ export async function listBookings(req, res) {
     const searchRegex = new RegExp(escapedSearch, 'i');
     const [farmers, centres] = await Promise.all([
       User.find({ role: 'farmer', $or: [{ name: searchRegex }, { phone: searchRegex }] }).select('_id').lean(),
-      ProcurementCentre.find({ $or: [{ name: searchRegex }, { centreCode: searchRegex }] }).select('_id').lean(),
+      ProcurementCentre.find({ $or: [{ name: searchRegex }, { nameHi: searchRegex }, { centreCode: searchRegex }] }).select('_id').lean(),
     ]);
     query.$or = [
       { token: searchRegex },

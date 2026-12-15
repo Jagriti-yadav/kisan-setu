@@ -49,6 +49,7 @@ async function createCentre(suffix) {
   const centre = await ProcurementCentre.create({
     centreCode: `${suffix}${stamp}`.slice(0, 12),
     name: `Queue Test Centre ${suffix}`,
+    nameHi: `कतार परीक्षण केंद्र ${suffix}`,
     address: { line1: 'Queue Test Road', village: 'Test Village', pinCode: '226001' },
     district: 'Lucknow',
     state: 'Uttar Pradesh',
@@ -124,6 +125,7 @@ describe('queue API', { concurrency: 1, timeout: 90000 }, () => {
     const crop = await Crop.create({
       cropCode: `Q${stamp}`.slice(0, 12),
       name: 'Queue Test Wheat',
+      nameHi: 'कतार परीक्षण गेहूं',
       category: 'Cereal',
     });
     created.crops.push(crop._id);
@@ -239,6 +241,8 @@ describe('queue API', { concurrency: 1, timeout: 90000 }, () => {
       token: farmerTokens[1],
     });
     assert.equal(first.status, 200);
+    assert.equal(first.data.booking.centre.nameHi, 'कतार परीक्षण केंद्र A');
+    assert.equal(first.data.booking.crop.nameHi, 'कतार परीक्षण गेहूं');
     assert.equal(first.data.queue.state, 'waiting');
     assert.equal(first.data.queue.queuePosition, 2);
     assert.equal(first.data.queue.farmersAhead, 1);

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import api from '../services/api';
 import { useLanguage } from '../context/LanguageContext';
 import { translateApiMessage } from '../i18n/messages';
+import { localizedName, searchableNameText } from '../utils/localizedNames';
 
 const blankForm = {
   crop: '', season: '', procurementRate: '', msp: '', officialSource: '',
@@ -57,8 +58,7 @@ export default function AdminCropRatesPage() {
   }, []);
 
   const visibleRates = useMemo(() => rates.filter((rate) =>
-    [rate.crop?.name, rate.crop?.cropCode, rate.season?.name]
-      .join(' ').toLowerCase().includes(search.toLowerCase())), [rates, search]);
+    searchableNameText(rate.crop, rate.season?.name, rate.crop?.cropCode).includes(search.toLowerCase())), [rates, search]);
 
   function change(event) {
     setForm((current) => ({ ...current, [event.target.name]: event.target.value }));
@@ -103,7 +103,7 @@ export default function AdminCropRatesPage() {
   }
 
   async function deactivate(rate) {
-    if (!window.confirm(translate('Deactivate the {crop} rate?').replace('{crop}', rate.crop?.name || translate('Crop')))) return;
+    if (!window.confirm(translate('Deactivate the {crop} rate?').replace('{crop}', localizedName(rate.crop, language) || translate('Crop')))) return;
     setError('');
     setSuccess('');
     try {
@@ -131,7 +131,7 @@ export default function AdminCropRatesPage() {
           <label className="text-sm font-medium text-ink">{translate('Crop')}
             <select required name="crop" value={form.crop} onChange={change}
               className="mt-2 w-full rounded-xl border border-stone-300 bg-white px-4 py-3 outline-none focus:border-leaf">
-              <option value="">{translate('Select a crop')}</option>{crops.map((crop) => <option key={crop._id} value={crop._id}>{crop.name} ({crop.cropCode})</option>)}
+              <option value="">{translate('Select a crop')}</option>{crops.map((crop) => <option key={crop._id} value={crop._id}>{localizedName(crop, language)} ({crop.cropCode})</option>)}
             </select>
           </label>
           <label className="text-sm font-medium text-ink">{translate('Procurement season')}
@@ -188,7 +188,7 @@ export default function AdminCropRatesPage() {
               </thead>
               <tbody className="divide-y divide-stone-100">
                 {visibleRates.map((rate) => <tr key={rate._id}>
-                  <td className="px-3 py-4 font-medium text-forest">{rate.crop?.name || translate('Unknown crop')}<p className="mt-1 text-xs font-normal text-muted">{rate.season?.name || translate('Unknown season')}</p></td>
+                  <td className="px-3 py-4 font-medium text-forest">{localizedName(rate.crop, language) || translate('Unknown crop')}<p className="mt-1 text-xs font-normal text-muted">{rate.season?.name || translate('Unknown season')}</p></td>
                   <td className="px-3 py-4 font-semibold">{formatRate(rate.procurementRate?.$numberDecimal || rate.procurementRate, rupees, translate)}</td>
                   <td className="px-3 py-4">{formatRate(rate.msp?.$numberDecimal || rate.msp, rupees, translate)}</td>
                   <td className="px-3 py-4">{dateInput(rate.effectiveFrom)}{rate.effectiveTo ? ` – ${dateInput(rate.effectiveTo)}` : translate(' onward')}</td>

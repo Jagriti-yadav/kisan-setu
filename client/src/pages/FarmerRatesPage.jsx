@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Leaf, Sprout } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { translateApiMessage } from '../i18n/messages';
+import { localizedName } from '../utils/localizedNames';
 import api from '../services/api';
 
 function decimalValue(value) {
@@ -67,7 +68,7 @@ export default function FarmerRatesPage() {
               <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
                 {crops.map((crop) => (
                   <article key={crop._id} className="rounded-xl border border-stone-200 bg-canvas p-4">
-                    <h3 className="font-semibold text-forest">{crop.name}</h3>
+                    <h3 className="font-semibold text-forest">{localizedName(crop, language)}</h3>
                     <p className="mt-1 text-sm text-muted">{crop.category || copy.categoryFallback} · {crop.unit}</p>
                     {crop.description && <p className="mt-2 text-sm leading-5 text-ink">{crop.description}</p>}
                   </article>
@@ -90,7 +91,7 @@ export default function FarmerRatesPage() {
                     {cropRates.map((rate) => (
                       <tr key={rate._id}>
                         <td className="px-3 py-4 font-medium text-forest">
-                          {rate.crop?.name || copy.cropFallback}
+                          {localizedName(rate.crop, language) || copy.cropFallback}
                           {rate.crop?.category && <p className="mt-1 text-xs font-normal text-muted">{rate.crop.category}</p>}
                         </td>
                         <td className="px-3 py-4">{rate.season?.name || '—'}</td>

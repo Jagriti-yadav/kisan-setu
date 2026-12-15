@@ -4,6 +4,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { useAuth } from '../hooks/useAuth';
 import { translateApiMessage } from '../i18n/messages';
 import LanguageSelector from './LanguageSelector';
+import SmartFarmerAssistant from './SmartFarmerAssistant';
 
 const links = [
   { to: '/dashboard/farmer', label: 'dashboard', icon: CalendarDays, end: true },
@@ -67,6 +68,7 @@ export default function FarmerLayout() {
         </nav>
         <section className="min-w-0"><Outlet /></section>
       </div>
+      <SmartFarmerAssistant />
     </main>
   );
 }

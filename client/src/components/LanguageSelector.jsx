@@ -1,10 +1,10 @@
 import { useLanguage } from '../context/LanguageContext';
 
-export default function LanguageSelector() {
+export default function LanguageSelector({ className = 'text-emerald-50 sm:text-sm' }) {
   const { language, setLanguage, t } = useLanguage();
 
   return (
-    <label className="flex items-center gap-2 text-xs text-emerald-50 sm:text-sm">
+    <label className={`flex items-center gap-2 text-xs ${className}`}>
       <span className="sr-only">{t.language}</span>
       <select
         aria-label={t.language}

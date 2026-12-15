@@ -15,6 +15,7 @@ const requiredHeaders = [
 ];
 const columns = {
   'Centre Name': 'name',
+  'Centre Name (Hindi)': 'nameHi',
   'Centre Code': 'centreCode',
   Village: 'village',
   District: 'district',
@@ -164,6 +165,7 @@ function numberValue(value) {
 function validationMessages(error) {
   const labels = {
     name: 'Centre name',
+    nameHi: 'Centre name (Hindi)',
     centreCode: 'Centre code',
     'address.line1': 'Address',
     district: 'District',
@@ -191,6 +193,7 @@ async function validateRows(records) {
       : '';
     const fields = {
       name: raw.name,
+      nameHi: raw.nameHi || undefined,
       centreCode: raw.centreCode.toUpperCase(),
       address: {
         line1: raw.address,
@@ -220,6 +223,7 @@ async function validateRows(records) {
     results.push({
       rowNumber,
       centreName: raw.name,
+      centreNameHi: raw.nameHi,
       centreCode: raw.centreCode,
       village: raw.village,
       district: raw.district,
@@ -272,6 +276,7 @@ function publicRows(rows) {
   return rows.map((row) => ({
     rowNumber: row.rowNumber,
     centreName: row.centreName,
+    centreNameHi: row.centreNameHi,
     centreCode: row.centreCode,
     village: row.village,
     district: row.district,

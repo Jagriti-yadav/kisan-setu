@@ -50,8 +50,8 @@ export async function getProcurementJourney(req, res) {
   if (!validId(req.params.id)) throw error('Booking ID is invalid');
   const booking = await Booking.findById(req.params.id)
     .populate('farmer', 'name phone')
-    .populate('centre', 'name centreCode district')
-    .populate('crop', 'name cropCode unit');
+    .populate('centre', 'name nameHi centreCode district')
+    .populate('crop', 'name nameHi cropCode unit');
   if (!booking) throw error('Booking not found', 404);
   await authorizeBooking(req, booking);
   const [history, { weighment, quality, payment }] = await Promise.all([
@@ -99,8 +99,8 @@ export async function listArrivedBookings(req, res) {
     : { status: { $in: ['in_queue', 'called', 'weighing', 'quality_check'] } };
   const bookings = await Booking.find(filter)
     .populate('farmer', 'name phone')
-    .populate('centre', 'name centreCode')
-    .populate('crop', 'name cropCode unit')
+    .populate('centre', 'name nameHi centreCode')
+    .populate('crop', 'name nameHi cropCode unit')
     .populate('slot', 'date startTime endTime')
     .sort({ procurementDate: 1, createdAt: 1 })
     .lean();
@@ -238,8 +238,8 @@ export async function listAcceptedBookings(req, res) {
     : { status: 'quality_check' };
   const bookings = await Booking.find(filter)
     .populate('farmer', 'name phone')
-    .populate('centre', 'name centreCode')
-    .populate('crop', 'name cropCode unit')
+    .populate('centre', 'name nameHi centreCode')
+    .populate('crop', 'name nameHi cropCode unit')
     .populate('slot', 'date startTime endTime')
     .sort({ procurementDate: 1 })
     .lean();
@@ -359,8 +359,8 @@ export async function recordPayment(req, res) {
 
 export async function listMyPayments(req, res) {
   const bookings = await Booking.find({ farmer: req.user._id })
-    .populate('centre', 'name centreCode district')
-    .populate('crop', 'name cropCode unit')
+    .populate('centre', 'name nameHi centreCode district')
+    .populate('crop', 'name nameHi cropCode unit')
     .sort({ procurementDate: -1 })
     .lean();
   const ids = bookings.map((booking) => booking._id);
@@ -392,7 +392,7 @@ export async function listMyPayments(req, res) {
 
 export async function getFinancialOverview(req, res) {
   const payments = await Payment.find({})
-    .populate({ path: 'booking', populate: [{ path: 'centre', select: 'name centreCode' }] })
+    .populate({ path: 'booking', populate: [{ path: 'centre', select: 'name nameHi centreCode' }] })
     .lean();
   let totalPayable = '0';
   let totalPaid = '0';

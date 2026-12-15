@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import api from '../services/api';
 import { useLanguage } from '../context/LanguageContext';
 import { translateApiMessage } from '../i18n/messages';
+import { localizedField } from '../utils/localizedNames';
 
 const statCards = [
   { key: 'totalFarmers', label: 'Total farmers', icon: Users },
@@ -92,7 +93,7 @@ export default function SuperAdminDashboard() {
                 <tbody className="divide-y divide-stone-100">
                   {queueOverview.centres.map((centre) => (
                     <tr key={centre.centreId}>
-                      <td className="px-3 py-3 font-medium text-forest">{centre.centreName} <span className="text-xs text-muted">({centre.centreCode})</span></td>
+                      <td className="px-3 py-3 font-medium text-forest">{localizedField(centre.centreName, centre.centreNameHi, language)} <span className="text-xs text-muted">({centre.centreCode})</span></td>
                       <td className="px-3 py-3">{centre.date}</td>
                       <td className="px-3 py-3">{centre.waitingBookings}</td>
                       <td className="px-3 py-3">{centre.processingBookings}</td>

@@ -12,9 +12,9 @@ payment records are inserted.
 | --- | --- | --- |
 | `User` | `users` | User identity, normalized unique phone, optional email, password hash, role and activity state. |
 | `FarmerProfile` | `farmer_profiles` | One profile per user; personal, address, agricultural, landholding and masked bank details. |
-| `ProcurementCentre` | `procurement_centres` | Unique centre code, address, contact number, GeoJSON coordinates, hours, supported crops and centre settings. |
+| `ProcurementCentre` | `procurement_centres` | Unique centre code, English name plus optional `nameHi` Hindi name, address, contact number, GeoJSON coordinates, hours, supported crops and centre settings. |
 | `OperatorAssignment` | `operator_assignments` | Operator (`User`) to centre assignment, primary flag and status. |
-| `Crop` | `crops` | Unique crop code, category, unit, description and quality parameters. |
+| `Crop` | `crops` | Unique crop code, English name plus optional `nameHi` Hindi name, category, unit, description and quality parameters. |
 | `ProcurementSeason` | `procurement_seasons` | Season date window, jurisdiction and activity state. |
 | `CropRate` | `crop_rates` | Crop and season rate, optional centre override, separate MSP and procurement rate, source and approval. |
 | `ProcurementSlot` | `procurement_slots` | Centre, crop and season slot date/time, capacity, count and status. |

@@ -26,8 +26,8 @@ export async function getBookingQueueStatus(req, res) {
   }
 
   const booking = await Booking.findById(req.params.id)
-    .populate('centre', 'name centreCode settings')
-    .populate('crop', 'name')
+    .populate('centre', 'name nameHi centreCode settings')
+    .populate('crop', 'name nameHi')
     .populate('slot', 'date startTime endTime')
     .lean();
   if (!booking) return res.status(404).json({ status: 'error', message: 'Booking not found' });
@@ -98,7 +98,7 @@ export async function getBookingQueueStatus(req, res) {
 
 export async function getOperatorQueue(req, res) {
   const assignments = await OperatorAssignment.find({ operator: req.user._id, status: 'active' })
-    .populate({ path: 'centre', select: 'name centreCode settings' })
+    .populate({ path: 'centre', select: 'name nameHi centreCode settings' })
     .lean();
   const centres = assignments
     .map(({ centre }) => centre)
@@ -111,7 +111,7 @@ export async function getOperatorQueue(req, res) {
 
 export async function getAdminQueueOverview(req, res) {
   const centres = await ProcurementCentre.find()
-    .select('name centreCode settings')
+    .select('name nameHi centreCode settings')
     .sort({ name: 1 })
     .lean();
   const dateFilters = centres.map((centre) => ({
@@ -139,6 +139,7 @@ export async function getAdminQueueOverview(req, res) {
   const centreWorkload = centres.map((centre) => ({
     centreId: String(centre._id),
     centreName: centre.name,
+    centreNameHi: centre.nameHi,
     centreCode: centre.centreCode,
     date: todayForCentre(centre),
     ...(countsByCentre.get(String(centre._id)) || {

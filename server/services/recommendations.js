@@ -278,7 +278,7 @@ export async function findRecommendationCandidates(cropId, now = new Date()) {
   }
 
   const centres = await ProcurementCentre.find({ isActive: true })
-    .select('name centreCode address district state location supportedCrops isActive settings')
+    .select('name nameHi centreCode address district state location supportedCrops isActive settings')
     .lean();
   const possibleCentres = centres.filter((centre) => (
     centreSupportsCrop(centre, cropId) &&

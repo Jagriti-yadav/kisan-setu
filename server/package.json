@@ -15,6 +15,7 @@
     "seed:admin": "node scripts/seed-super-admin.js",
     "seed:operator": "node scripts/seed-operator.js",
     "seed:development": "node scripts/seed-development-data.js",
+    "seed:hindi-names": "node scripts/seed-hindi-names.js",
     "test:models": "node --test tests/models.test.js",
     "test:auth": "node --test tests/auth.test.js",
     "test:admin": "node --test tests/admin.test.js",

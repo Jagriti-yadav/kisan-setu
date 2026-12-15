@@ -6,6 +6,7 @@ import { translateApiMessage } from '../i18n/messages';
 import api from '../services/api';
 import { useAuth } from '../hooks/useAuth';
 import { bookingStatusLabels, decimalString, formatBookingDate, formatWaitTime } from '../utils/bookings';
+import { localizedName } from '../utils/localizedNames';
 
 export default function BookingDetailsPage() {
   const { bookingId } = useParams();
@@ -135,8 +136,8 @@ export default function BookingDetailsPage() {
             <h1 className="mt-2 text-3xl font-semibold tracking-tight text-forest">{copy.token}: {booking.token}</h1>
             <div className="mt-6 grid gap-4 sm:grid-cols-2">
               <Detail label={copy.farmer} value={booking.farmer?.name} />
-              <Detail label={copy.centre} value={booking.centre?.name} />
-              <Detail label={copy.crop} value={booking.crop?.name} />
+              <Detail label={copy.centre} value={localizedName(booking.centre, language)} />
+              <Detail label={copy.crop} value={localizedName(booking.crop, language)} />
               <Detail label={copy.season} value={booking.slot?.season?.name} />
               <Detail label={copy.estimatedQuantity} value={`${decimalString(booking.estimatedQuantity)} ${copy.quintals}`} />
               <Detail label={copy.date} value={formatBookingDate(booking.procurementDate, language === 'hi' ? 'hi-IN' : 'en-IN')} />

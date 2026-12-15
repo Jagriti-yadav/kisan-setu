@@ -15,7 +15,7 @@ Backend flow: routes, validators, middleware, controllers, and models. Authentic
 
 ## Client
 
-English is the default language. Hindi strings live beside English in `client/src/i18n/messages.js`. The selected language is stored in `localStorage` under `kisansetu.language`.
+English is the default language. Hindi strings live beside English in `client/src/i18n/messages.js`. The selected language is stored in `localStorage` under `kisansetu.language`. Stored crop and centre records also carry an optional `nameHi` Hindi name; `client/src/utils/localizedNames.js` picks the Hindi or English display name and builds searchable text from both.
 
 The authentication context restores the current session from a bearer token in local storage and redirects each role to its dashboard. Login, farmer registration, and the farmer, operator, and super admin dashboards are present. The original health screen remains available at `/status`. Dashboard statistics are placeholders, not procurement data.
 

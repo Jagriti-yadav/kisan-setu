@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { MapPinned, Phone } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { translateApiMessage } from '../i18n/messages';
+import { localizedName, searchableNameText } from '../utils/localizedNames';
 import api from '../services/api';
 
 export default function FarmerCentresPage() {
@@ -35,7 +36,8 @@ export default function FarmerCentresPage() {
     [centres],
   );
   const visibleCentres = useMemo(() => centres.filter((centre) =>
-    centre.name.toLowerCase().includes(search.toLowerCase()) &&
+    searchableNameText(centre, centre.centreCode, centre.address?.village, centre.district)
+      .includes(search.toLowerCase()) &&
     (!district || centre.district === district)), [centres, district, search]);
 
   return (
@@ -76,7 +78,7 @@ export default function FarmerCentresPage() {
               <div className="flex items-start gap-3">
                 <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-leaf"><MapPinned size={21} /></span>
                 <div className="min-w-0">
-                  <h2 className="font-semibold text-forest">{centre.name}</h2>
+                  <h2 className="font-semibold text-forest">{localizedName(centre, language)}</h2>
                   <p className="mt-1 text-xs font-medium uppercase tracking-wide text-muted">{copy.centreCode} {centre.centreCode}</p>
                 </div>
               </div>

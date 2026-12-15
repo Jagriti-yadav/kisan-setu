@@ -15,6 +15,7 @@ const procurementCentreSchema = new Schema(
       match: [/^[A-Z0-9]{3,12}$/, 'Centre code must be 3 to 12 letters or digits'],
     },
     name: { type: String, required: true, trim: true, maxlength: 160 },
+    nameHi: { type: String, trim: true, maxlength: 160 },
     contactNumber: {
       type: String,
       trim: true,

@@ -2,8 +2,9 @@ import { useEffect, useMemo, useState } from 'react';
 import api from '../services/api';
 import { useLanguage } from '../context/LanguageContext';
 import { translateApiMessage } from '../i18n/messages';
+import { localizedName, searchableNameText } from '../utils/localizedNames';
 
-const blankForm = { cropCode: '', name: '', unit: 'quintal', description: '', isActive: true };
+const blankForm = { cropCode: '', name: '', nameHi: '', unit: 'quintal', description: '', isActive: true };
 
 export default function AdminCropsPage() {
   const { language, translate } = useLanguage();
@@ -33,7 +34,7 @@ export default function AdminCropsPage() {
   }, []);
 
   const visibleCrops = useMemo(() => crops.filter((crop) =>
-    [crop.name, crop.cropCode, crop.description].join(' ').toLowerCase().includes(search.toLowerCase())),
+    searchableNameText(crop, crop.cropCode, crop.description).includes(search.toLowerCase())),
   [crops, search]);
 
   function change(event) {
@@ -46,6 +47,7 @@ export default function AdminCropsPage() {
     setForm({
       cropCode: crop.cropCode,
       name: crop.name,
+      nameHi: crop.nameHi || '',
       unit: crop.unit,
       description: crop.description || '',
       isActive: crop.isActive,
@@ -78,7 +80,7 @@ export default function AdminCropsPage() {
   }
 
   async function deactivate(crop) {
-    if (!window.confirm(translate('Deactivate {name}?').replace('{name}', crop.name))) return;
+    if (!window.confirm(translate('Deactivate {name}?').replace('{name}', localizedName(crop, language)))) return;
     setError('');
     setSuccess('');
     try {
@@ -99,6 +101,10 @@ export default function AdminCropsPage() {
         <form onSubmit={submit} className="mt-5 grid gap-4 sm:grid-cols-2">
           <label className="text-sm font-medium text-ink">{translate('Crop name')}
             <input required name="name" value={form.name} onChange={change} maxLength="120"
+              className="mt-2 w-full rounded-xl border border-stone-300 px-4 py-3 outline-none focus:border-leaf focus:ring-4 focus:ring-emerald-100" />
+          </label>
+          <label className="text-sm font-medium text-ink">{translate('Hindi name')}
+            <input name="nameHi" value={form.nameHi} onChange={change} maxLength="120" required={!editingId}
               className="mt-2 w-full rounded-xl border border-stone-300 px-4 py-3 outline-none focus:border-leaf focus:ring-4 focus:ring-emerald-100" />
           </label>
           <label className="text-sm font-medium text-ink">{translate('Crop code')}
@@ -147,7 +153,12 @@ export default function AdminCropsPage() {
               </thead>
               <tbody className="divide-y divide-stone-100">
                 {visibleCrops.map((crop) => <tr key={crop._id}>
-                  <td className="px-3 py-4 font-medium text-forest">{crop.name}<p className="mt-1 text-xs font-normal text-muted">{crop.description}</p></td>
+                  <td className="px-3 py-4 font-medium text-forest">
+                    {localizedName(crop, language)}
+                    <p className="mt-1 text-xs font-normal text-muted">
+                      {language === 'hi' ? crop.name : crop.nameHi || '—'}{crop.description ? ` · ${crop.description}` : ''}
+                    </p>
+                  </td>
                   <td className="px-3 py-4">{crop.cropCode}</td>
                   <td className="px-3 py-4">{crop.unit === 'quintal' ? translate('Quintal') : crop.unit === 'kilogram' ? translate('Kilogram') : crop.unit}</td>
                   <td className="px-3 py-4"><span className={crop.isActive ? 'text-emerald-700' : 'text-stone-500'}>{translate(crop.isActive ? 'Active' : 'Inactive')}</span></td>

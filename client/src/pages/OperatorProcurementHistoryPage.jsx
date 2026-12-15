@@ -3,6 +3,7 @@ import api from '../services/api';
 import { decimalString, formatBookingDate } from '../utils/bookings';
 import { useLanguage } from '../context/LanguageContext';
 import { translateApiMessage } from '../i18n/messages';
+import { localizedName } from '../utils/localizedNames';
 
 export default function OperatorProcurementHistoryPage() {
   const { language, t, translate } = useLanguage();
@@ -52,7 +53,7 @@ export default function OperatorProcurementHistoryPage() {
                   <tr key={booking._id}>
                     <td className="px-4 py-4">{booking.farmer?.name || '—'}</td>
                     <td className="px-4 py-4 font-semibold text-forest">{booking.token}</td>
-                    <td className="px-4 py-4">{booking.crop?.name || '—'}</td>
+                    <td className="px-4 py-4">{localizedName(booking.crop, language) || '—'}</td>
                     <td className="px-4 py-4">{quality ? `${decimalString(quality.acceptedQuantity)} q` : '—'}</td>
                     <td className="px-4 py-4">{payment ? `₹${decimalString(payment.netPayableAmount)}` : '—'}</td>
                     <td className="px-4 py-4">
