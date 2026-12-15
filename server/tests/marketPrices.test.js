@@ -84,8 +84,8 @@ describe('market price CSV and farmer API', { concurrency: 1, timeout: 90000 }, 
     farmerToken = createAuthToken(farmer);
     operatorToken = createAuthToken(operator);
     commodityName = `Wheat Test ${stamp}`;
-    wheat = await Crop.create({ cropCode: `W${stamp}`.slice(0, 12), name: commodityName, category: 'Cereal', unit: 'quintal' });
-    rice = await Crop.create({ cropCode: `R${stamp}`.slice(0, 12), name: 'Rice', category: 'Cereal', unit: 'quintal' });
+    wheat = await Crop.create({ cropCode: `W${stamp}`.slice(0, 12), name: commodityName, nameHi: 'गेहूं परीक्षण', category: 'Cereal', unit: 'quintal' });
+    rice = await Crop.create({ cropCode: `R${stamp}`.slice(0, 12), name: `Rice Test ${stamp}`, nameHi: 'चावल परीक्षण', category: 'Cereal', unit: 'quintal' });
     const now = new Date();
     season = await ProcurementSeason.create({
       name: `Market Price Season ${stamp}`,
@@ -210,6 +210,7 @@ describe('market price CSV and farmer API', { concurrency: 1, timeout: 90000 }, 
     assert.equal(response.data.records[0].district, 'Meerut');
     assert.equal(response.data.records[0].source, 'data.gov.in');
     assert.equal(response.data.records[0].arrivalDateRaw, '01/09/2026');
+    assert.equal(response.data.crop.nameHi, 'गेहूं परीक्षण');
     assert.ok(response.data.governmentRate, JSON.stringify({ crop: response.data.crop, rate: rate.toObject(), season: season.toObject() }));
     assert.equal(response.data.governmentRate.amount.$numberDecimal, rate.procurementRate.toString());
     assert.equal(response.data.comparison.available, false);

@@ -23,6 +23,7 @@ const cropSchema = new Schema(
       match: [/^[A-Z0-9]{2,12}$/, 'Crop code must be 2 to 12 letters or digits'],
     },
     name: { type: String, required: true, trim: true, maxlength: 120 },
+    nameHi: { type: String, trim: true, maxlength: 120 },
     category: { type: String, required: true, trim: true, maxlength: 80, default: 'General' },
     unit: { type: String, required: true, enum: CROP_UNITS, default: 'quintal' },
     description: { type: String, trim: true, maxlength: 500, default: '' },

@@ -6,6 +6,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { translateApiMessage } from '../i18n/messages';
 import { getCurrentCoordinates } from '../utils/location';
 import { formatBookingDate, formatWaitTime, recommendationBookingUrl } from '../utils/bookings';
+import { localizedName } from '../utils/localizedNames';
 
 function locationFromProfile(profile) {
   const coordinates = profile?.location?.coordinates;
@@ -183,7 +184,7 @@ export default function SmartCentreRecommendationPage() {
               }}
                 className="mt-2 w-full rounded-xl border border-stone-300 bg-white px-4 py-3">
                 <option value="">{copy.selectCrop}</option>
-                {crops.map((crop) => <option key={crop._id} value={crop._id}>{crop.name}</option>)}
+                {crops.map((crop) => <option key={crop._id} value={crop._id}>{localizedName(crop, language)}</option>)}
               </select>
             </label>
             <label className="text-sm font-medium text-ink">{copy.quantity}
@@ -282,7 +283,7 @@ export default function SmartCentreRecommendationPage() {
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     {index === 0 && <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold tracking-wide text-forest">{copy.bestMatch}</span>}
-                    <h3 className="mt-2 text-lg font-semibold text-forest">{recommendation.centre.name}</h3>
+                    <h3 className="mt-2 text-lg font-semibold text-forest">{localizedName(recommendation.centre, language)}</h3>
                     <p className="mt-1 text-sm text-muted">{centreAddress(recommendation.centre, copy.addressUnavailable)}</p>
                   </div>
                   <p className="rounded-xl bg-emerald-50 px-3 py-2 text-sm font-semibold text-forest">
@@ -291,7 +292,7 @@ export default function SmartCentreRecommendationPage() {
                 </div>
 
                 <div className="mt-4 grid gap-3 text-sm sm:grid-cols-2 xl:grid-cols-3">
-                  <p className="text-ink">{copy.selectedCrop} <b>{crops.find((crop) => crop._id === cropId)?.name || copy.selectedCropFallback}</b></p>
+                  <p className="text-ink">{copy.selectedCrop} <b>{localizedName(crops.find((crop) => crop._id === cropId), language) || copy.selectedCropFallback}</b></p>
                   <p className="text-ink">{copy.applicableRate} <b>{recommendation.applicableCropRate ? `₹${recommendation.applicableCropRate} ${copy.perQuintal}` : copy.unavailable}</b></p>
                   <p className="flex items-center gap-2 text-ink"><MapPinned size={17} />                   {recommendation.distanceKm} {copy.away}</p>
                   <p className="flex items-center gap-2 text-ink">

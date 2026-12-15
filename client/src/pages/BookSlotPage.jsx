@@ -5,6 +5,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { translateApiMessage } from '../i18n/messages';
 import api from '../services/api';
 import { bookingPrefill, dateKey, formatBookingDate, relationId } from '../utils/bookings';
+import { localizedName } from '../utils/localizedNames';
 
 const emptyForm = {
   centreId: '',
@@ -198,14 +199,14 @@ export default function BookSlotPage() {
               <select required name="centreId" value={form.centreId} onChange={change}
                 className="mt-2 w-full rounded-xl border border-stone-300 bg-white px-4 py-3">
                 <option value="">{copy.selectCentre}</option>
-                {centres.map((centre) => <option key={centre._id} value={centre._id}>{centre.name} · {centre.district}</option>)}
+                {centres.map((centre) => <option key={centre._id} value={centre._id}>{localizedName(centre, language)} · {centre.district}</option>)}
               </select>
             </label>
             <label className="text-sm font-medium text-ink">{copy.crop}
               <select required name="cropId" value={form.cropId} onChange={change} disabled={!form.centreId}
                 className="mt-2 w-full rounded-xl border border-stone-300 bg-white px-4 py-3 disabled:bg-stone-50">
                 <option value="">{copy.selectCrop}</option>
-                {availableCrops.map((crop) => <option key={crop._id} value={crop._id}>{crop.name}</option>)}
+                {availableCrops.map((crop) => <option key={crop._id} value={crop._id}>{localizedName(crop, language)}</option>)}
               </select>
             </label>
             <label className="text-sm font-medium text-ink">{copy.season}
@@ -336,8 +337,8 @@ export default function BookSlotPage() {
             <section className="mt-6 rounded-xl border border-emerald-100 bg-emerald-50 p-4" aria-label={copy.bookingSummary}>
               <h2 className="font-semibold text-forest">{copy.bookingSummary}</h2>
               <p className="mt-2 text-sm leading-6 text-emerald-950">
-                {selectedCrop.name} · {selectedSeason.name}<br />
-                {selectedCentre.name}, {selectedCentre.district}<br />
+                {localizedName(selectedCrop, language)} · {selectedSeason.name}<br />
+                {localizedName(selectedCentre, language)}, {selectedCentre.district}<br />
                 {formatBookingDate(selectedSlot.date, language === 'hi' ? 'hi-IN' : 'en-IN')} · {selectedSlot.startTime}–{selectedSlot.endTime}<br />
                 {copy.estimatedQuantity}: {form.estimatedQuantity} {copy.quintals}
               </p>

@@ -6,7 +6,7 @@ import { useAuth } from '../hooks/useAuth';
 import { dateKey } from '../utils/bookings';
 import { useLanguage } from '../context/LanguageContext';
 import { translateApiMessage } from '../i18n/messages';
-import SmartFarmerAssistant from '../components/SmartFarmerAssistant';
+import { localizedName } from '../utils/localizedNames';
 
 function rateValue(value) {
   return value?.$numberDecimal ?? value ?? '';
@@ -121,7 +121,7 @@ export default function FarmerDashboard() {
                 <ul className="mt-4 divide-y divide-stone-100">
                   {dashboard.centres.slice(0, 3).map((centre) => (
                     <li key={centre._id} className="py-3">
-                      <p className="font-medium text-ink">{centre.name}</p>
+                      <p className="font-medium text-ink">{localizedName(centre, language)}</p>
                       <p className="mt-1 text-sm text-muted">{centre.address?.village}, {centre.district}</p>
                     </li>
                   ))}
@@ -137,7 +137,7 @@ export default function FarmerDashboard() {
                 <ul className="mt-4 divide-y divide-stone-100">
                   {dashboard.rates.slice(0, 3).map((rate) => (
                     <li key={rate._id} className="flex items-center justify-between gap-3 py-3">
-                      <span className="font-medium text-ink">{rate.crop?.name}</span>
+                      <span className="font-medium text-ink">{localizedName(rate.crop, language)}</span>
                       <span className="text-right text-sm font-semibold text-forest">
                         {currency.format(Number(rateValue(rate.procurementRate)))} {copy.perQuintal}
                       </span>
@@ -156,7 +156,7 @@ export default function FarmerDashboard() {
               <div className="mt-4 flex flex-wrap gap-2">
                 {dashboard.crops.slice(0, 8).map((crop) => (
                   <span key={crop._id} className="rounded-full bg-emerald-50 px-3 py-1.5 text-sm font-medium text-forest">
-                    {crop.name}
+                    {localizedName(crop, language)}
                   </span>
                 ))}
               </div>
@@ -164,7 +164,6 @@ export default function FarmerDashboard() {
           </section>
         </>
       )}
-      <SmartFarmerAssistant />
     </div>
   );
 }

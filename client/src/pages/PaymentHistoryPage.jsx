@@ -3,6 +3,7 @@ import api from '../services/api';
 import { decimalString } from '../utils/bookings';
 import { useLanguage } from '../context/LanguageContext';
 import { translateApiMessage } from '../i18n/messages';
+import { localizedName } from '../utils/localizedNames';
 
 export default function PaymentHistoryPage() {
   const { language, t } = useLanguage();
@@ -35,7 +36,7 @@ export default function PaymentHistoryPage() {
           {payments.map((row) => (
             <article key={row.booking._id} className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
               <div className="flex flex-wrap justify-between gap-3">
-                <div><h2 className="font-semibold text-forest">{row.booking.crop?.name}</h2><p className="text-sm text-muted">{row.booking.centre?.name} · {row.booking.token}</p></div>
+                <div><h2 className="font-semibold text-forest">{localizedName(row.booking.crop, language)}</h2><p className="text-sm text-muted">{localizedName(row.booking.centre, language)} · {row.booking.token}</p></div>
                 <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-950">{row.paymentStatus === 'paid' ? copy.paymentCompleted : row.paymentStatus === 'processing' ? copy.partiallyPaid : copy.paymentPending}</span>
               </div>
               <div className="mt-4 grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">

@@ -2,6 +2,8 @@
 
 Smart agricultural procurement management system. Existing features include farmer authentication and profiles, centre/crop/rate management, slot booking and tokens, role-protected booking management, queue estimates and explainable rule-based centre recommendations. Procurement processing supports weighment, quality assessment and manual/demo payment records.
 
+Crops and procurement centres store English `name` plus optional `nameHi` Hindi names. Dashboards show the stored Hindi name when the language selector is set to हिन्दी and fall back to English when no Hindi name exists. New manual centre/crop records require both names; centre CSV/XLSX imports accept a `Centre Name (Hindi)` column while remaining compatible with English-only files. The farmer dashboard also includes a floating assistant for English, Hindi and Hinglish questions about bookings, tokens, queue position, centres, approved crop rates, payments and mandi-price references. It only calls the authenticated KisanSetu APIs and never creates bookings, tokens, queue positions or payment records.
+
 ## Market Price Comparison
 
 Super Admins can open **Manage Market Prices** to preview and import the downloaded CSV archive from data.gov.in. Import validates the source headers and each record, reports invalid and duplicate rows, and uses batch insertion. Existing market-price records are not deleted or overwritten. Exact source rows are deduplicated using a hash of the source fields.
@@ -233,7 +235,7 @@ Manual verification:
 
 ### Bulk import procurement centres
 
-On the Super Admin dashboard, open **Manage Centres**, then choose **Download Sample Template** or **Import Centres**. The downloadable CSV is a header-only template. It contains the centre fields supported by the existing model, including the required latitude, longitude, and operating-hours columns. CSV and XLSX files are accepted (maximum 2 MB and 500 non-empty records).
+On the Super Admin dashboard, open **Manage Centres**, then choose **Download Sample Template** or **Import Centres**. The downloadable CSV is a header-only template. It contains the centre fields supported by the existing model, including `Centre Name (Hindi)` and the required latitude, longitude, and operating-hours columns. CSV and XLSX files are accepted (maximum 2 MB and 500 non-empty records).
 
 Selecting a file sends it to the protected preview endpoint. The server validates each row against the existing Mongoose schema and checks centre codes both within the file and against MongoDB. Review the row numbers and reasons before choosing **Import**. The import endpoint validates again and inserts only valid, new centre codes. Duplicate codes are skipped; existing centre records are never updated or deleted. The result shows totals for imported, duplicate, invalid, and failed rows.
 
@@ -254,6 +256,14 @@ npm run seed:development
 ```
 
 The seed uses insert-only upserts keyed by crop code and season name, so rerunning it adds missing examples without changing existing records or the existing **KisanSetu Demo 2026-27** season. Active seasons are loaded into the existing Manage Crop Rates dropdown when the page opens; the same dropdown is used when editing a rate. This command is manual, refuses to run with `NODE_ENV=production`, and is never called at API startup. Super Admins can add and manage further crops and centres in the dashboard.
+
+To backfill Hindi display names (`nameHi`) for existing crops and procurement centres without changing English names or other fields, run the idempotent migration once from the repository root:
+
+```powershell
+npm run seed:hindi-names --prefix server
+```
+
+The script only fills empty `nameHi` values, preserves any existing non-empty Hindi name, and prints a per-record summary of updated and skipped rows. It is safe to run again after new centres or crops are added only if their codes/names are added to the script's mapping first.
 
 JWTs are sent as bearer tokens and kept in the browser's local storage. Logout removes the token from that browser; this simple stateless setup does not revoke already-issued tokens before they expire.
 

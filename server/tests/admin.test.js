@@ -14,7 +14,7 @@ import { User } from '../models/User.js';
 const created = { users: [], centres: [], crops: [], rates: [], seasons: [] };
 const stamp = Date.now().toString(36).toUpperCase();
 const importHeaders = [
-  'Centre Name', 'Centre Code', 'Village', 'District', 'State', 'PIN Code', 'Address',
+  'Centre Name', 'Centre Name (Hindi)', 'Centre Code', 'Village', 'District', 'State', 'PIN Code', 'Address',
   'Contact Number', 'Latitude', 'Longitude', 'Status', 'Operating Hours Start', 'Operating Hours End',
 ];
 let server;
@@ -53,6 +53,7 @@ async function requestFile(path, { fileName, body, token, contentType } = {}) {
 function centreRow(code, overrides = {}) {
   return {
     'Centre Name': 'Bulk test centre',
+    'Centre Name (Hindi)': 'थोक परीक्षण केंद्र',
     'Centre Code': code,
     Village: 'Demo Village',
     District: 'Lucknow',
@@ -129,6 +130,7 @@ function centrePayload(code) {
   return {
     centreCode: code,
     name: 'Demo procurement centre',
+    nameHi: 'डेमो खरीद केंद्र',
     village: 'Demo Village',
     district: 'Lucknow',
     state: 'Uttar Pradesh',
@@ -186,6 +188,13 @@ describe('super admin management API', { concurrency: 1, timeout: 60000 }, () =>
   });
 
   it('adds and updates procurement centres', async () => {
+    const missingHindi = await request('/api/v1/admin/centres', {
+      method: 'POST',
+      token: adminToken,
+      body: { ...centrePayload(`H${stamp}`.slice(0, 12)), nameHi: undefined },
+    });
+    assert.equal(missingHindi.status, 400);
+
     const code = `C${stamp}`.slice(0, 12);
     const added = await request('/api/v1/admin/centres', {
       method: 'POST',
@@ -193,16 +202,18 @@ describe('super admin management API', { concurrency: 1, timeout: 60000 }, () =>
       body: centrePayload(code),
     });
     assert.equal(added.status, 201);
+    assert.equal(added.data.centre.nameHi, 'डेमो खरीद केंद्र');
     assert.equal(added.data.centre.address.village, 'Demo Village');
     created.centres.push(added.data.centre._id);
 
     const updated = await request(`/api/v1/admin/centres/${added.data.centre._id}`, {
       method: 'PATCH',
       token: adminToken,
-      body: { ...centrePayload(code), name: 'Updated demo centre', district: 'Kanpur' },
+      body: { ...centrePayload(code), name: 'Updated demo centre', nameHi: 'अपडेटेड केंद्र', district: 'Kanpur' },
     });
     assert.equal(updated.status, 200);
     assert.equal(updated.data.centre.name, 'Updated demo centre');
+    assert.equal(updated.data.centre.nameHi, 'अपडेटेड केंद्र');
     assert.equal(updated.data.centre.district, 'Kanpur');
 
     const deactivated = await request(`/api/v1/admin/centres/${added.data.centre._id}`, {
@@ -218,6 +229,7 @@ describe('super admin management API', { concurrency: 1, timeout: 60000 }, () =>
     const existing = await ProcurementCentre.create({
       centreCode: existingCode,
       name: 'Manually entered centre',
+      nameHi: 'मैन्युअल केंद्र',
       address: { line1: 'Original road', village: 'Original village', pinCode: '226001' },
       district: 'Lucknow',
       state: 'Uttar Pradesh',
@@ -249,6 +261,7 @@ describe('super admin management API', { concurrency: 1, timeout: 60000 }, () =>
     assert.equal(preview.data.summary.duplicateRecordsSkipped, 2);
     assert.equal(preview.data.summary.invalidRecords, 6);
     assert.equal(preview.data.rows[0].rowNumber, 2);
+    assert.equal(preview.data.rows[0].centreNameHi, 'थोक परीक्षण केंद्र');
     assert.match(preview.data.rows[0].reason, /already exists/);
     assert.match(preview.data.rows[3].reason, /PIN code must be 6 digits/);
     assert.match(preview.data.rows[4].reason, /latitude and longitude/i);
@@ -263,6 +276,7 @@ describe('super admin management API', { concurrency: 1, timeout: 60000 }, () =>
     assert.equal(imported.data.summary.duplicateRecordsSkipped, 2);
     const inserted = await ProcurementCentre.findOne({ centreCode: newCode });
     assert.ok(inserted);
+    assert.equal(inserted.nameHi, 'थोक परीक्षण केंद्र');
     created.centres.push(inserted._id);
     const unchanged = await ProcurementCentre.findById(existing._id);
     assert.equal(unchanged.name, 'Manually entered centre');
@@ -327,22 +341,31 @@ describe('super admin management API', { concurrency: 1, timeout: 60000 }, () =>
   });
 
   it('adds and updates crops', async () => {
+    const missingHindi = await request('/api/v1/admin/crops', {
+      method: 'POST',
+      token: adminToken,
+      body: { cropCode: `M${stamp}`.slice(0, 12), name: 'Missing Hindi', unit: 'quintal', nameHi: undefined },
+    });
+    assert.equal(missingHindi.status, 400);
+
     const cropCode = `T${stamp}`.slice(0, 12);
     const added = await request('/api/v1/admin/crops', {
       method: 'POST',
       token: adminToken,
-      body: { cropCode, name: 'Test Wheat', unit: 'quintal', description: 'Initial crop description' },
+      body: { cropCode, name: 'Test Wheat', nameHi: 'परीक्षण गेहूं', unit: 'quintal', description: 'Initial crop description' },
     });
     assert.equal(added.status, 201);
+    assert.equal(added.data.crop.nameHi, 'परीक्षण गेहूं');
     created.crops.push(added.data.crop._id);
 
     const updated = await request(`/api/v1/admin/crops/${added.data.crop._id}`, {
       method: 'PATCH',
       token: adminToken,
-      body: { cropCode, name: 'Updated Test Wheat', unit: 'kilogram', description: 'Updated description' },
+      body: { cropCode, name: 'Updated Test Wheat', nameHi: 'अपडेटेड गेहूं', unit: 'kilogram', description: 'Updated description' },
     });
     assert.equal(updated.status, 200);
     assert.equal(updated.data.crop.name, 'Updated Test Wheat');
+    assert.equal(updated.data.crop.nameHi, 'अपडेटेड गेहूं');
     assert.equal(updated.data.crop.unit, 'kilogram');
     assert.equal(updated.data.crop.description, 'Updated description');
 

@@ -49,7 +49,7 @@ export async function recommendCentres(req, res) {
   }
 
   const [crop, profile] = await Promise.all([
-    Crop.findOne({ _id: cropId, isActive: true }).select('name unit').lean(),
+    Crop.findOne({ _id: cropId, isActive: true }).select('name nameHi unit').lean(),
     FarmerProfile.findOne({ user: req.user._id }).select('location').lean(),
   ]);
   if (!crop) {
@@ -72,7 +72,7 @@ export async function recommendCentres(req, res) {
   const { candidates, reasonCode, diagnostics } = await findRecommendationCandidates(cropId);
   if (!candidates.length) {
     return res.json({
-      crop: { _id: cropId, name: crop.name, unit: crop.unit },
+      crop: { _id: cropId, name: crop.name, nameHi: crop.nameHi, unit: crop.unit },
       recommendations: [],
       message: noRecommendationsMessages[reasonCode] || 'No eligible procurement centres are available right now.',
       reasonCode,
@@ -88,12 +88,13 @@ export async function recommendCentres(req, res) {
   const ranked = rankRecommendations(withDistances);
 
   return res.json({
-    crop: { _id: cropId, name: crop.name, unit: crop.unit },
+    crop: { _id: cropId, name: crop.name, nameHi: crop.nameHi, unit: crop.unit },
     quantity,
     recommendations: ranked.map((recommendation) => ({
       centre: {
         _id: recommendation.centre._id,
         name: recommendation.centre.name,
+        nameHi: recommendation.centre.nameHi,
         centreCode: recommendation.centre.centreCode,
         address: recommendation.centre.address,
         district: recommendation.centre.district,

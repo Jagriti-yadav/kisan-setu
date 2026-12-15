@@ -5,6 +5,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { translateApiMessage } from '../i18n/messages';
 import api from '../services/api';
 import { bookingStatusLabels, decimalString, formatBookingDate } from '../utils/bookings';
+import { localizedName } from '../utils/localizedNames';
 
 export default function MyBookingsPage() {
   const { language, t } = useLanguage();
@@ -56,7 +57,7 @@ export default function MyBookingsPage() {
               <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <p className="font-semibold text-forest">{booking.token}</p>
-                  <p className="mt-1 text-sm text-muted">{booking.crop?.name || copy.cropFallback} · {booking.centre?.name || copy.centreFallback}</p>
+                  <p className="mt-1 text-sm text-muted">{localizedName(booking.crop, language) || copy.cropFallback} · {localizedName(booking.centre, language) || copy.centreFallback}</p>
                   <p className="mt-2 flex items-center gap-2 text-sm text-ink">
                     <CalendarDays size={16} className="text-leaf" />
                     {formatBookingDate(booking.procurementDate, language === 'hi' ? 'hi-IN' : 'en-IN')} · {booking.slot?.startTime}–{booking.slot?.endTime}

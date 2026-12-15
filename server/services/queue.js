@@ -288,6 +288,7 @@ function operatorBookingSummary(booking, queueRecord) {
     status: booking.status,
     farmerName: booking.farmer?.name || 'Farmer',
     cropName: booking.crop?.name || 'Crop',
+    cropNameHi: booking.crop?.nameHi || '',
     queuePosition: queueRecord?.queuePosition ?? null,
     farmersAhead: queueRecord?.farmersAhead ?? null,
     estimatedWaitingMinutes: queueRecord?.estimatedWaitingMinutes ?? null,
@@ -298,7 +299,7 @@ export async function getCentreDailyQueues(centre, date) {
   const procurementDate = new Date(`${date}T00:00:00.000Z`);
   const bookings = await Booking.find({ centre: centre._id, procurementDate })
     .populate('farmer', 'name')
-    .populate('crop', 'name')
+    .populate('crop', 'name nameHi')
     .populate('slot', 'date startTime endTime')
     .sort({ bookingDate: 1, token: 1, _id: 1 })
     .lean();
@@ -343,6 +344,7 @@ export async function getCentreDailyQueues(centre, date) {
       startTime: slot.startTime,
       endTime: slot.endTime,
       cropName: slotBookings[0].crop?.name || 'Crop',
+      cropNameHi: slotBookings[0].crop?.nameHi || '',
       currentProcessingToken: metrics.currentProcessingToken,
       waitingBookings,
       processingBookings,
@@ -355,7 +357,7 @@ export async function getCentreDailyQueues(centre, date) {
 
   queues.sort((left, right) => left.startTime.localeCompare(right.startTime) || left.cropName.localeCompare(right.cropName));
   return {
-    centre: { _id: idOf(centre), name: centre.name, centreCode: centre.centreCode },
+    centre: { _id: idOf(centre), name: centre.name, nameHi: centre.nameHi, centreCode: centre.centreCode },
     date,
     queues,
   };

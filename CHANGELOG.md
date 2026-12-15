@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.13.0 — 2026-12-16
+
+Bilingual crop and centre names with an improved farmer assistant.
+
+### Added
+- Optional `nameHi` Hindi names on `Crop` and `ProcurementCentre`, required when Super Admins manually create records and preserved when updates omit the field.
+- Centre CSV/XLSX imports accept an optional `Centre Name (Hindi)` column and remain compatible with English-only files; import previews show both names.
+- Idempotent `npm run seed:hindi-names --prefix server` backfill that fills only empty `nameHi` values for known crop codes and centre names/codes.
+- Hindi-aware search and display across farmer, operator, and admin screens: dashboards, bookings, queue summaries, recommendations, rates, payments, market prices, and financial overview show the stored Hindi name when हिन्दी is selected and fall back to English.
+- Booking search matches centre Hindi names, and queue/recommendation/payment APIs return `nameHi`/`cropNameHi`/`centreNameHi` fields for localized display.
+- Expanded Smart Farmer Assistant intent patterns for English, Hindi, and Hinglish questions, including a dedicated pending-payment intent, broader token/queue, booking-status, slot-booking, nearby-centre, and crop-rate phrasing.
+- Assistant answers now localize crop and centre names and pick the most relevant active booking for queue and payment questions.
+
+### Notes
+- `nameHi` is optional in the schema so existing records remain valid; manual creation requires it while imports and updates may omit it.
+- The backfill script only updates empty Hindi names and never overwrites existing values or other fields.
+
 ## 0.12.0 — 2026-12-13
 
 ### Added

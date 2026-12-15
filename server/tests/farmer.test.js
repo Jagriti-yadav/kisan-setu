@@ -73,6 +73,7 @@ describe('farmer module API', { concurrency: 1, timeout: 60000 }, () => {
     activeCrop = await Crop.create({
       cropCode: `F${Date.now().toString(36)}`.slice(0, 12),
       name: 'Farmer Test Wheat',
+      nameHi: 'किसान परीक्षण गेहूं',
       category: 'Cereal',
       description: 'Active test crop',
     });
@@ -108,6 +109,7 @@ describe('farmer module API', { concurrency: 1, timeout: 60000 }, () => {
     centre = await ProcurementCentre.create({
       centreCode: `F${Date.now().toString(36)}`.slice(0, 12),
       name: 'Farmer Test Centre',
+      nameHi: 'किसान परीक्षण केंद्र',
       contactNumber: '9876543210',
       address: { line1: 'Farm Road', village: 'Test Village', pinCode: '226001' },
       district: 'Lucknow',
@@ -282,6 +284,7 @@ describe('farmer module API', { concurrency: 1, timeout: 60000 }, () => {
     assert.equal(response.status, 200);
     const testCentre = response.data.centres.find((item) => item._id === String(centre._id));
     assert.ok(testCentre);
+    assert.equal(testCentre.nameHi, 'किसान परीक्षण केंद्र');
     assert.equal(testCentre.address.village, 'Test Village');
     assert.equal(Object.hasOwn(testCentre, 'location'), false);
     assert.equal(Object.hasOwn(testCentre, 'settings'), false);
@@ -292,6 +295,7 @@ describe('farmer module API', { concurrency: 1, timeout: 60000 }, () => {
     assert.equal(cropsResponse.status, 200);
     const activeCropResult = cropsResponse.data.crops.find((item) => item._id === String(activeCrop._id));
     assert.ok(activeCropResult);
+    assert.equal(activeCropResult.nameHi, 'किसान परीक्षण गेहूं');
     assert.equal(cropsResponse.data.crops.some((item) => item.name === 'Inactive Test Crop'), false);
     assert.equal(Object.hasOwn(activeCropResult, 'qualityParameters'), false);
 
@@ -301,6 +305,7 @@ describe('farmer module API', { concurrency: 1, timeout: 60000 }, () => {
       (item) => item.crop?._id === String(activeCrop._id),
     );
     assert.equal(activeCropRates.length, 2);
+    assert.equal(activeCropRates[0].crop.nameHi, 'किसान परीक्षण गेहूं');
     assert.ok(activeCropRates.some((item) => item._id === String(rate._id)));
     assert.equal(activeCropRates.some((item) => item.season.name.startsWith('Inactive')), false);
     assert.ok(activeCropRates.some((item) => item.season.name.startsWith('Future')));

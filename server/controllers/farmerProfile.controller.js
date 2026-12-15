@@ -33,7 +33,7 @@ function publicFarmer(user) {
 export async function getFarmerProfile(req, res) {
   const profile = await FarmerProfile.findOne({ user: req.user._id }).populate(
     'agricultural.primaryCrops',
-    'name cropCode',
+    'name nameHi cropCode',
   );
   if (!profile) {
     return res.status(404).json({ status: 'error', message: 'Farmer profile not found' });

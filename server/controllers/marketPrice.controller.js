@@ -377,7 +377,7 @@ export async function listFarmerMarketPrices(req, res) {
   if (!validFarmerDate(from) || !validFarmerDate(to) || (from && to && from > to)) {
     throw requestError('Arrival date range is invalid');
   }
-  const crop = await Crop.findOne({ _id: cropId, isActive: true }).select('name unit').lean();
+  const crop = await Crop.findOne({ _id: cropId, isActive: true }).select('name nameHi unit').lean();
   if (!crop) throw requestError('Selected crop is not active', 404);
   const includeNearby = req.query.includeNearby !== 'false';
   const districts = includeNearby ? ALLOWED_DISTRICTS : [district];
@@ -425,7 +425,7 @@ export async function listFarmerMarketPrices(req, res) {
   const season = rate && activeSeasons.find((item) => String(item._id) === String(rate.season));
   return res.json({
     records,
-    crop: { id: crop._id, name: crop.name, unit: crop.unit },
+    crop: { id: crop._id, name: crop.name, nameHi: crop.nameHi, unit: crop.unit },
     requestedDistrict: district,
     districts,
     source: MARKET_PRICE_SOURCE,

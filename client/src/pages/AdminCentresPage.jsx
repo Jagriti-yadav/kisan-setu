@@ -3,19 +3,20 @@ import { Download, FileUp, Upload } from 'lucide-react';
 import api from '../services/api';
 import { useLanguage } from '../context/LanguageContext';
 import { translateApiMessage } from '../i18n/messages';
+import { localizedName, searchableNameText } from '../utils/localizedNames';
 
 const maxImportBytes = 2 * 1024 * 1024;
 const templateHeaders = [
-  'Centre Name', 'Centre Code', 'Village', 'District', 'State', 'PIN Code', 'Address',
+  'Centre Name', 'Centre Name (Hindi)', 'Centre Code', 'Village', 'District', 'State', 'PIN Code', 'Address',
   'Contact Number', 'Latitude', 'Longitude', 'Status', 'Operating Hours Start', 'Operating Hours End',
 ];
 const emptyForm = {
-  centreCode: '', name: '', village: '', district: '', state: '', pinCode: '',
+  centreCode: '', name: '', nameHi: '', village: '', district: '', state: '', pinCode: '',
   address: '', contactNumber: '', longitude: '', latitude: '', openingTime: '09:00',
   closingTime: '17:00', isActive: true,
 };
 const fields = [
-  ['centreCode', 'Centre code'], ['name', 'Centre name'], ['village', 'Village'],
+  ['centreCode', 'Centre code'], ['name', 'Centre name'], ['nameHi', 'Hindi name'], ['village', 'Village'],
   ['district', 'District'], ['state', 'State'], ['pinCode', 'PIN code'],
   ['address', 'Address'], ['contactNumber', 'Contact number'],
   ['longitude', 'Longitude'], ['latitude', 'Latitude'],
@@ -27,6 +28,7 @@ function centreForm(centre) {
     ...emptyForm,
     centreCode: centre.centreCode,
     name: centre.name,
+    nameHi: centre.nameHi || '',
     village: centre.address?.village || '',
     district: centre.district,
     state: centre.state,
@@ -85,8 +87,8 @@ export default function AdminCentresPage() {
   }, []);
 
   const visibleCentres = useMemo(() => centres.filter((centre) =>
-    [centre.name, centre.centreCode, centre.address?.village, centre.district]
-      .join(' ').toLowerCase().includes(search.toLowerCase())), [centres, search]);
+    searchableNameText(centre, centre.centreCode, centre.address?.village, centre.district)
+      .includes(search.toLowerCase())), [centres, search]);
 
   function change(event) {
     const { name, value, type, checked } = event.target;
@@ -125,7 +127,7 @@ export default function AdminCentresPage() {
   }
 
   async function deactivate(centre) {
-    if (!window.confirm(translate('Deactivate {name}?').replace('{name}', centre.name))) return;
+    if (!window.confirm(translate('Deactivate {name}?').replace('{name}', localizedName(centre, language)))) return;
     setError('');
     setSuccess('');
     try {
@@ -257,7 +259,7 @@ export default function AdminCentresPage() {
           {fields.map(([name, label]) => (
             <label key={name} className="text-sm font-medium text-ink">
               {translate(label)}
-              <input required name={name} value={form[name]} onChange={change}
+              <input required={name !== 'nameHi' || !editingId} name={name} value={form[name]} onChange={change}
                 type={['openingTime', 'closingTime'].includes(name) ? 'time' : 'text'}
                 maxLength={name === 'address' ? 200 : name === 'pinCode' ? 6 : undefined}
                 className="mt-2 w-full rounded-xl border border-stone-300 px-3 py-2.5 outline-none focus:border-leaf focus:ring-4 focus:ring-emerald-100" />
@@ -295,7 +297,12 @@ export default function AdminCentresPage() {
               </thead>
               <tbody className="divide-y divide-stone-100">
                 {visibleCentres.map((centre) => <tr key={centre._id}>
-                  <td className="px-3 py-4 font-medium text-forest">{centre.name}<p className="mt-1 text-xs font-normal text-muted">{centre.address?.line1}</p></td>
+                  <td className="px-3 py-4 font-medium text-forest">
+                    {localizedName(centre, language)}
+                    <p className="mt-1 text-xs font-normal text-muted">
+                      {language === 'hi' ? centre.name : centre.nameHi || '—'}{centre.address?.line1 ? ` · ${centre.address.line1}` : ''}
+                    </p>
+                  </td>
                   <td className="px-3 py-4">{centre.centreCode}</td>
                   <td className="px-3 py-4">{centre.address?.village} / {centre.district}</td>
                   <td className="px-3 py-4">{centre.contactNumber}</td>
@@ -370,7 +377,10 @@ export default function AdminCentresPage() {
                     {preview.rows.map((row) => (
                       <tr key={row.rowNumber}>
                         <td className="px-3 py-3">{row.rowNumber}</td>
-                        <td className="px-3 py-3">{row.centreName || '—'}</td>
+                        <td className="px-3 py-3">
+                          {row.centreName || '—'}
+                          {row.centreNameHi && <p className="mt-1 text-xs text-muted">{row.centreNameHi}</p>}
+                        </td>
                         <td className="px-3 py-3">{row.centreCode || '—'}</td>
                         <td className="px-3 py-3">{[row.village, row.district].filter(Boolean).join(' / ') || '—'}</td>
                         <td className="px-3 py-3">{row.state || '—'}</td>

@@ -7,6 +7,7 @@ import {
 } from '../utils/bookings';
 import { useLanguage } from '../context/LanguageContext';
 import { translateApiMessage } from '../i18n/messages';
+import { localizedName } from '../utils/localizedNames';
 
 const initialPayment = () => ({
   amount: '',
@@ -246,8 +247,8 @@ export default function ProcurementProcessingPage({ mode = 'all' }) {
                   aria-pressed={selected?._id === booking._id}
                   className={`w-full rounded-xl border p-3 text-left transition ${selected?._id === booking._id ? 'border-emerald-600 bg-emerald-50 ring-2 ring-emerald-100' : 'border-stone-200 hover:border-emerald-200 hover:bg-stone-50'}`}>
                   <span className="font-semibold text-forest">{booking.token}</span>
-                  <span className="mt-1 block text-sm text-ink">{booking.farmer?.name || translate('Farmer')} · {booking.crop?.name || translate('Crop')}</span>
-                  <span className="mt-1 block text-xs text-muted">{booking.centre?.name} · {formatBookingDate(booking.procurementDate, locale)} · {statusLabels[booking.status] || booking.status}</span>
+                  <span className="mt-1 block text-sm text-ink">{booking.farmer?.name || translate('Farmer')} · {localizedName(booking.crop, language) || translate('Crop')}</span>
+                  <span className="mt-1 block text-xs text-muted">{localizedName(booking.centre, language)} · {formatBookingDate(booking.procurementDate, locale)} · {statusLabels[booking.status] || booking.status}</span>
                 </button>
               ))}
               {!arrived.length && <p className="rounded-xl bg-canvas p-4 text-sm text-muted">{translate(loading ? 'Loading arrived bookings…' : 'No arrived bookings are available.')}</p>}
@@ -262,7 +263,7 @@ export default function ProcurementProcessingPage({ mode = 'all' }) {
             ) : (
               <>
                 <section className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm sm:p-6">
-                  <StepHeading number="1" title={`${translate('Booking')} ${selected.token}`} detail={`${selected.farmer?.name || translate('Farmer')} · ${selected.crop?.name || translate('Crop')} · ${selected.centre?.name || translate('Assigned centre')}`} />
+                  <StepHeading number="1" title={`${translate('Booking')} ${selected.token}`} detail={`${selected.farmer?.name || translate('Farmer')} · ${localizedName(selected.crop, language) || translate('Crop')} · ${localizedName(selected.centre, language) || translate('Assigned centre')}`} />
                   <div className="mt-4 grid gap-3 sm:grid-cols-3">
                     <div className="rounded-xl bg-canvas p-3"><p className="text-xs text-muted">{translate('Procurement date')}</p><p className="mt-1 text-sm font-medium text-forest">{formatBookingDate(selected.procurementDate, locale)}</p></div>
                     <div className="rounded-xl bg-canvas p-3"><p className="text-xs text-muted">{translate('Booking quantity')}</p><p className="mt-1 text-sm font-medium text-forest">{decimalString(selected.estimatedQuantity)} {translate('quintals')}</p></div>
@@ -336,7 +337,7 @@ export default function ProcurementProcessingPage({ mode = 'all' }) {
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
                       <h3 className="font-semibold text-forest">{booking.farmer?.name || translate('Farmer')} · {booking.token}</h3>
-                      <p className="mt-1 text-sm text-muted">{booking.crop?.name || translate('Crop')} · {booking.centre?.name || translate('Assigned centre')} · {booking.farmer?.phone || translate('No phone on file')}</p>
+                      <p className="mt-1 text-sm text-muted">{localizedName(booking.crop, language) || translate('Crop')} · {localizedName(booking.centre, language) || translate('Assigned centre')} · {booking.farmer?.phone || translate('No phone on file')}</p>
                     </div>
                     <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-900">
                       {statusLabels[booking.status] || booking.status}

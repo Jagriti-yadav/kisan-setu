@@ -25,6 +25,19 @@ function text(value, label, maxLength) {
   return value.trim();
 }
 
+function optionalText(value, label, maxLength) {
+  if (value == null) return undefined;
+  if (typeof value !== 'string') {
+    throw Object.assign(new Error(`${label} must be at most ${maxLength} characters`), { statusCode: 400 });
+  }
+  const trimmed = value.trim();
+  if (!trimmed) return undefined;
+  if (trimmed.length > maxLength) {
+    throw Object.assign(new Error(`${label} must be at most ${maxLength} characters`), { statusCode: 400 });
+  }
+  return trimmed;
+}
+
 function validId(value, label) {
   if (!mongoose.isValidObjectId(value)) {
     throw Object.assign(new Error(`${label} is invalid`), { statusCode: 400 });
@@ -32,7 +45,7 @@ function validId(value, label) {
   return value;
 }
 
-function centreFields(body) {
+function centreFields(body, { requireNameHi = true } = {}) {
   if (
     body.longitude == null ||
     body.latitude == null ||
@@ -66,6 +79,9 @@ function centreFields(body) {
   return {
     centreCode: text(body.centreCode, 'Centre code', 12).toUpperCase(),
     name: text(body.name, 'Centre name', 160),
+    nameHi: requireNameHi
+      ? text(body.nameHi, 'Centre name (Hindi)', 160)
+      : optionalText(body.nameHi, 'Centre name (Hindi)', 160),
     contactNumber,
     address: {
       line1: text(body.address, 'Address', 200),
@@ -79,7 +95,7 @@ function centreFields(body) {
   };
 }
 
-function cropFields(body, category = 'General') {
+function cropFields(body, category = 'General', { requireNameHi = true } = {}) {
   const unit = text(body.unit, 'Default unit', 20);
   if (!CROP_UNITS.includes(unit)) {
     throw Object.assign(new Error('Default unit must be quintal or kilogram'), { statusCode: 400 });
@@ -91,6 +107,9 @@ function cropFields(body, category = 'General') {
   return {
     cropCode: text(body.cropCode, 'Crop code', 12).toUpperCase(),
     name: text(body.name, 'Crop name', 120),
+    nameHi: requireNameHi
+      ? text(body.nameHi, 'Crop name (Hindi)', 120)
+      : optionalText(body.nameHi, 'Crop name (Hindi)', 120),
     unit,
     description: body.description?.trim() || '',
     category,
@@ -165,7 +184,8 @@ export async function updateCentre(req, res) {
   const centre = await ProcurementCentre.findById(req.params.id);
   if (!centre) return res.status(404).json({ status: 'error', message: 'Centre not found' });
   try {
-    const fields = centreFields(req.body || {});
+    const fields = centreFields(req.body || {}, { requireNameHi: false });
+    if (req.body?.nameHi == null) fields.nameHi = centre.nameHi;
     fields.address.line2 = centre.address?.line2;
     centre.set(fields);
     if (typeof req.body?.isActive === 'boolean') centre.isActive = req.body.isActive;
@@ -206,7 +226,9 @@ export async function updateCrop(req, res) {
   const crop = await Crop.findById(req.params.id);
   if (!crop) return res.status(404).json({ status: 'error', message: 'Crop not found' });
   try {
-    crop.set(cropFields(req.body || {}, crop.category));
+    const fields = cropFields(req.body || {}, crop.category, { requireNameHi: false });
+    if (req.body?.nameHi == null) fields.nameHi = crop.nameHi;
+    crop.set(fields);
     if (typeof req.body?.isActive === 'boolean') crop.isActive = req.body.isActive;
     await crop.save();
     return res.json({ message: 'Crop updated', crop });
@@ -228,7 +250,7 @@ export async function deactivateCrop(req, res) {
 
 export async function listCropRates(req, res) {
   const cropRates = await CropRate.find()
-    .populate('crop', 'name cropCode unit')
+    .populate('crop', 'name nameHi cropCode unit')
     .populate('season', 'name startDate endDate')
     .sort({ effectiveFrom: -1 });
   return res.json({ cropRates });

@@ -69,10 +69,11 @@ async function createUser(role, name) {
   return user;
 }
 
-async function createCentre(name, suffix, { isActive = true, location, supportedCrops = [] } = {}) {
+async function createCentre(name, suffix, { isActive = true, location, supportedCrops = [], nameHi } = {}) {
   const centre = await ProcurementCentre.create({
     centreCode: `${suffix}${stamp}`.slice(0, 12),
     name,
+    nameHi,
     address: { line1: `${name} Road`, village: 'Test Village', pinCode: '226001' },
     district: 'Test District',
     state: 'Uttar Pradesh',
@@ -302,6 +303,7 @@ describe('farmer recommendation API', { concurrency: 1, timeout: 90000 }, () => 
     activeCrop = await Crop.create({
       cropCode: `R${cropStamp}`.slice(0, 12),
       name: 'Recommendation Wheat',
+      nameHi: 'सिफारिश परीक्षण गेहूं',
       category: 'Cereal',
     });
     inactiveCrop = await Crop.create({
@@ -336,9 +338,11 @@ describe('farmer recommendation API', { concurrency: 1, timeout: 90000 }, () => 
 
     centreNear = await createCentre('Near Recommendation Centre', 'N', {
       location: [80.9462, 26.8467],
+      nameHi: 'पास का सिफारिश केंद्र',
     });
     centreFar = await createCentre('Far Recommendation Centre', 'F', {
       location: [81.9462, 26.8467],
+      nameHi: 'दूर का सिफारिश केंद्र',
     });
     fullCentre = await createCentre('Full Slot Centre', 'L', {
       location: [80.5, 26.5],
@@ -456,11 +460,13 @@ describe('farmer recommendation API', { concurrency: 1, timeout: 90000 }, () => 
       },
     });
     assert.equal(response.status, 200);
+    assert.equal(response.data.crop.nameHi, 'सिफारिश परीक्षण गेहूं');
     const { recommendations } = response.data;
     assert.deepEqual(recommendations.map(({ centre }) => centre._id), [
       String(centreFar._id),
       String(centreNear._id),
     ]);
+    assert.equal(recommendations[1].centre.nameHi, 'पास का सिफारिश केंद्र');
     assert.equal(recommendations[1].queue.waitingCount, 1);
     assert.equal(recommendations[1].queue.estimatedWaitingMinutes, 30);
     assert.equal(recommendations[0].queue.waitingCount, 0);

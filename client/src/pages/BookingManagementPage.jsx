@@ -11,6 +11,7 @@ import {
   formatBookingDate,
   formatWaitTime,
 } from '../utils/bookings';
+import { localizedField, localizedName } from '../utils/localizedNames';
 
 const simpleStatuses = [
   { value: 'booked', label: bookingStatusLabels.booked },
@@ -169,13 +170,13 @@ export default function BookingManagementPage({ queueOnly = false }) {
             <div className="mt-4 space-y-5">
               {todayQueues.map((centre) => (
                 <article key={centre.centre._id} className="rounded-xl border border-stone-200 p-4">
-                  <h3 className="font-semibold text-forest">{centre.centre.name} <span className="font-normal text-muted">· {centre.date}</span></h3>
+                  <h3 className="font-semibold text-forest">{localizedName(centre.centre, language)} <span className="font-normal text-muted">· {centre.date}</span></h3>
                   {centre.queues.length ? (
                     <div className="mt-4 space-y-4">
                       {centre.queues.map((queue) => (
                         <div key={queue.slotId} className="rounded-xl bg-canvas p-4">
                           <div className="flex flex-wrap items-center justify-between gap-2">
-                            <p className="font-semibold text-ink">{queue.cropName} · {queue.startTime}–{queue.endTime}</p>
+                            <p className="font-semibold text-ink">{localizedField(queue.cropName, queue.cropNameHi, language)} · {queue.startTime}–{queue.endTime}</p>
                             <p className="text-xs text-muted">
                               {queue.waitingBookings.length} {translate('waiting')} · {queue.processingBookings.length} {translate('processing')} · {queue.completedBookings.length} {translate('completed')}
                             </p>
@@ -193,7 +194,7 @@ export default function BookingManagementPage({ queueOnly = false }) {
                             <div key={booking._id} className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-blue-200 bg-blue-50 px-3 py-3">
                               <div>
                                 <p className="text-sm font-semibold text-blue-950">{translate('Processing')} · {booking.token}</p>
-                                <p className="mt-1 text-xs text-blue-900">{booking.farmerName} · {booking.cropName} · {translate('position')} {booking.queuePosition} · {translate('estimated')} {formatWaitTime(booking.estimatedWaitingMinutes, t.booking.waitTimeUnits)}</p>
+                                <p className="mt-1 text-xs text-blue-900">{booking.farmerName} · {localizedField(booking.cropName, booking.cropNameHi, language)} · {translate('position')} {booking.queuePosition} · {translate('estimated')} {formatWaitTime(booking.estimatedWaitingMinutes, t.booking.waitTimeUnits)}</p>
                               </div>
                               {booking.status === 'called' && (
                                 <button type="button" disabled={updatingId === booking._id}
@@ -213,7 +214,7 @@ export default function BookingManagementPage({ queueOnly = false }) {
                                       {index === 0 ? translate('Next farmer') : copy.queueNumber.replace('{position}', booking.queuePosition)} · {booking.token}
                                     </p>
                                     <p className="mt-1 text-xs text-muted">
-                                      {booking.farmerName} · {booking.cropName} · {booking.farmersAhead} {translate('ahead')} · {translate('estimated')} {formatWaitTime(booking.estimatedWaitingMinutes, t.booking.waitTimeUnits)}
+                                      {booking.farmerName} · {localizedField(booking.cropName, booking.cropNameHi, language)} · {booking.farmersAhead} {translate('ahead')} · {translate('estimated')} {formatWaitTime(booking.estimatedWaitingMinutes, t.booking.waitTimeUnits)}
                                     </p>
                                   </div>
                                   {index === 0 && !queue.currentProcessingToken && (
@@ -236,7 +237,7 @@ export default function BookingManagementPage({ queueOnly = false }) {
                               <ul className="mt-2 space-y-2">
                                 {queue.completedBookings.map((booking) => (
                                   <li key={booking._id} className="flex flex-wrap items-center justify-between gap-2 text-sm text-ink">
-                                    <span><b>{booking.token}</b> · {booking.farmerName} · {booking.cropName}</span>
+                                    <span><b>{booking.token}</b> · {booking.farmerName} · {localizedField(booking.cropName, booking.cropNameHi, language)}</span>
                                     <BookingStatusBadge status={booking.status} statusLabels={statusLabels} />
                                   </li>
                                 ))}
@@ -301,8 +302,8 @@ export default function BookingManagementPage({ queueOnly = false }) {
                         <Link to={`${basePath}/${booking._id}`} className="font-semibold text-leaf hover:underline">{booking.token}</Link>
                       </td>
                       <td className="px-3 py-4">{booking.farmer?.name || '—'}</td>
-                      <td className="px-3 py-4">{booking.centre?.name || '—'}</td>
-                      <td className="px-3 py-4">{booking.crop?.name || '—'}</td>
+                      <td className="px-3 py-4">{localizedName(booking.centre, language) || '—'}</td>
+                      <td className="px-3 py-4">{localizedName(booking.crop, language) || '—'}</td>
                       <td className="px-3 py-4">{formatBookingDate(booking.procurementDate, language === 'hi' ? 'hi-IN' : 'en-IN')}<p className="mt-1 text-xs text-muted">{booking.slot?.startTime}–{booking.slot?.endTime}</p></td>
                       <td className="px-3 py-4">{decimalString(booking.estimatedQuantity)} q</td>
                       <td className="px-3 py-4"><BookingStatusBadge status={booking.status} statusLabels={statusLabels} /></td>
