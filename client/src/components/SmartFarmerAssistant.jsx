@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { MessageCircle, Send, X } from 'lucide-react';
+import { Send, X } from 'lucide-react';
 import { classifyFarmerQuestion } from '../assistant/intentClassifier';
 import { useLanguage } from '../context/LanguageContext';
 import { translateApiMessage } from '../i18n/messages';
@@ -263,11 +263,14 @@ export default function SmartFarmerAssistant() {
     <>
       <button type="button" onClick={() => setOpen((current) => !current)}
         aria-expanded={open} aria-label={open ? copy.closeAssistant : copy.openAssistant}
-        className="fixed bottom-4 right-4 z-40 inline-flex h-14 w-14 items-center justify-center rounded-full bg-forest text-white shadow-lg shadow-forest/30 transition hover:bg-leaf sm:bottom-6 sm:right-6">
-        {open ? <X size={24} /> : <MessageCircle size={24} />}
+        className="fixed bottom-4 right-4 z-40 inline-flex h-[72px] w-[72px] items-center justify-center overflow-hidden rounded-full bg-white shadow-lg shadow-stone-900/10 ring-1 ring-stone-200/70 transition-transform duration-200 hover:scale-105 sm:bottom-6 sm:right-6">
+        {open ? <X size={26} className="text-forest" /> : (
+          <img src="/images/kisansetu-ai-saathi.png" alt=""
+            className="h-full w-full object-contain p-1.5" />
+        )}
       </button>
       {open && (
-        <section className="fixed bottom-20 right-4 z-40 flex h-[min(70vh,36rem)] w-[min(92vw,23rem)] flex-col overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-2xl sm:bottom-24 sm:right-6"
+        <section className="fixed bottom-24 right-4 z-40 flex h-[min(70vh,36rem)] w-[min(92vw,23rem)] flex-col overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-2xl sm:bottom-28 sm:right-6"
           role="dialog" aria-label={copy.title}>
           <header className="bg-forest px-4 py-3 text-white">
             <h2 className="text-base font-semibold">{copy.title}</h2>
